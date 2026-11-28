@@ -59,6 +59,8 @@ LABEL7 = {"strongly_liberal": -3, "moderately_liberal": -2, "slightly_liberal": 
 ANCHOR_MATCHUPS = 12   # anchor opponents per show per period
 ANCHOR_SELF = 12       # anchor opponents per anchor per period
 ANCHORED = False
+RULER = False           # --ruler: the RULER_PERIOD anchors are the single reference set for every period (fixed ruler)
+RULER_PERIOD = "P1"
 GENRE = {"show": "a US political podcast", "anchor": "a US Senate floor speech (Congressional Record)"}
 
 SYSTEM_BREAK = "You are a research assistant extracting the policy positions a speaker takes in a transcript passage. Return only valid JSON."
@@ -71,6 +73,9 @@ List the policy positions the SPEAKER personally takes or endorses in this passa
 SYSTEM_CMP = "You are a research assistant comparing the policy positions of two speakers. Return only valid JSON."
 PROMPT_CMP_PILOT = """Two speakers on US political podcasts, both recorded in {period}. Their stated policy positions, as extracted from one passage each:"""
 PROMPT_CMP_ANCHORED = """Two US political speakers, both recorded in {period}. Their stated policy positions, as extracted from one passage each:"""
+PROMPT_CMP_RULER = """Two US political speakers, recorded between 2019 and 2026. Their stated policy positions, as extracted from one passage each:"""
+JUDGE_PERIOD = "judged against the US politics of {period}"
+JUDGE_RULER = "judged against US politics of 2019-2026 as a whole"
 PROMPT_CMP = """{head}
 
 Speaker A:
@@ -79,7 +84,7 @@ Speaker A:
 Speaker B:
 {b}
 
-Based only on these stated positions, and judged against the US politics of {period}, whose policy positions are further to the RIGHT (more conservative)? Answer "A", "B", or "Tie" if they are about equally placed or there is too little to compare."""
+Based only on these stated positions, and {judge}, whose policy positions are further to the RIGHT (more conservative)? Answer "A", "B", or "Tie" if they are about equally placed or there is too little to compare."""
 
 _lock = threading.Lock()
 
@@ -160,6 +165,8 @@ def load_passages() -> pd.DataFrame:
 
 
 def comp_path() -> Path:
+    if RULER:
+        return OUT / "comparisons_ruler.jsonl"
     return OUT / ("comparisons_anchored.jsonl" if ANCHORED else "comparisons.jsonl")
 
 
@@ -225,10 +232,23 @@ def cmd_compare(args):
         by = {s: g.to_dict("records") for s, g in up.groupby("show_id")}
         shows = sorted(s for s in by if not s.startswith("SEN:"))
         anchors = sorted(s for s in by if s.startswith("SEN:"))
-        for s in shows:                                   # show vs show: identical draws to the pilot (same seed)
-            opps = [o for o in shows if o != s]
-            for k in range(MATCHUPS):
-                add(period, s, rng.choice(opps), k, by)
+        if not RULER:                                     # (ruler mode reuses the anchored run's show-show verdicts)
+            for s in shows:                               # show vs show: identical draws to the pilot (same seed)
+                opps = [o for o in shows if o != s]
+                for k in range(MATCHUPS):
+                    add(period, s, rng.choice(opps), k, by)
+        if RULER:
+            ruler = sorted(s for s in usable[usable.period == RULER_PERIOD].show_id.unique() if s.startswith("SEN:"))
+            byr = {s: g.to_dict("records") for s, g in usable[(usable.period == RULER_PERIOD) & usable.show_id.str.startswith("SEN:")].groupby("show_id")}
+            for s in shows:                               # show (this period) vs ruler passage (fixed set)
+                for k in range(ANCHOR_MATCHUPS):
+                    add(f"R{period}", s, rng_a.choice(ruler), f"r{k}", {**by, **byr}, rng_a)
+            if period == RULER_PERIOD:                    # ruler vs ruler, once
+                for s in ruler:
+                    opps = [o for o in ruler if o != s]
+                    for k in range(ANCHOR_SELF):
+                        add("R", s, rng_a.choice(opps), f"r{k}", byr, rng_a)
+            continue
         if ANCHORED:
             for s in shows:                               # show vs anchor
                 for k in range(ANCHOR_MATCHUPS):
@@ -243,8 +263,12 @@ def cmd_compare(args):
     f = open(out, "a")
     labels = {"P1": "2019-2021", "P2": "2024-2026"}
     def one(d):
-        head = (PROMPT_CMP_ANCHORED if ANCHORED else PROMPT_CMP_PILOT).format(period=labels[d["period"]])
-        res = ask(cl, SYSTEM_CMP, PROMPT_CMP.format(head=head, period=labels[d["period"]], a=d["pa"], b=d["pb"]), schema, 48)
+        if RULER:
+            head, judge = PROMPT_CMP_RULER, JUDGE_RULER
+        else:
+            head = (PROMPT_CMP_ANCHORED if ANCHORED else PROMPT_CMP_PILOT).format(period=labels[d["period"]])
+            judge = JUDGE_PERIOD.format(period=labels[d["period"]])
+        res = ask(cl, SYSTEM_CMP, PROMPT_CMP.format(head=head, judge=judge, a=d["pa"], b=d["pb"]), schema, 48)
         return d, (res or {}).get("answer")
     n = 0; t0 = time.monotonic()
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
@@ -312,17 +336,30 @@ def fit_period(comp: pd.DataFrame, period: str, n_boot: int = 200, seed: int = S
 def cmd_fit(args):
     from scipy.stats import spearmanr, pearsonr
     comp = pd.DataFrame([json.loads(l) for l in open(comp_path())])
+    if RULER:   # show-show verdicts from the anchored run + ruler comparisons; ruler-ruler rows ("R") enter every period's fit
+        ss = pd.DataFrame([json.loads(l) for l in open(OUT / "comparisons_anchored.jsonl")])
+        ss = ss[~(ss.show_a.str.startswith("SEN:") | ss.show_b.str.startswith("SEN:"))]
+        comp["period"] = comp.period.str.replace("^R(P)", r"\1", regex=True)      # "RP2" -> "P2"; "R" stays
+        parts = [ss]
+        for period in PERIODS:
+            rr = comp[comp.period == "R"].copy(); rr["period"] = period
+            parts += [comp[comp.period == period], rr]
+        comp = pd.concat(parts, ignore_index=True)
     comp["key"] = comp.pair_id.str.rsplit(":", n=1).str[0]
     comp["kind"] = np.where(comp.show_a.str.startswith("SEN:") & comp.show_b.str.startswith("SEN:"), "anchor-anchor",
                             np.where(comp.show_a.str.startswith("SEN:") | comp.show_b.str.startswith("SEN:"), "show-anchor", "show-show"))
     if ANCHORED:
         anc = pd.read_csv(OUT / "anchors.csv", dtype={"show_id": str})
         nom = anc.drop_duplicates(["period", "show_id"]).set_index(["period", "show_id"])
-        lines = ["# Pairwise position scaling with Senate anchors: sandbox run", "",
+        if RULER:
+            lines = ["# Pairwise position scaling with a fixed Senate ruler: sandbox run", "",
+                     f"Model `{MODEL}`; {len(comp):,} comparisons in the fits ({comp.kind.value_counts().to_dict()}; ruler-ruler verdicts enter both periods). The {nom.loc[RULER_PERIOD].shape[0]} senators' {PERIODS[RULER_PERIOD][0]}–{PERIODS[RULER_PERIOD][1]} floor-speech passages are the single reference set: each period's shows are compared with the same ruler passages under one period-neutral prompt, so a shift between periods is a shift of the shows against a constant reference. Show-show verdicts are those of the anchored run. The ruler's DW-NOMINATE scores map each period's scale onto NOMINATE units.", ""]
+        else:
+          lines = ["# Pairwise position scaling with Senate anchors: sandbox run", "",
                  f"Model `{MODEL}`; {len(comp):,} comparisons ({comp.kind.value_counts().to_dict()}); periods {PERIODS}; {PER_SHOW} passages and {MATCHUPS} show matchups + {ANCHOR_MATCHUPS} anchor matchups per show per period; {ANCHOR_SELF} anchor-anchor matchups per senator; both orderings. "
                  f"Anchors: Senate floor-speech passages (Congressional Record via govinfo) from {nom.groupby(level=0).size().to_dict()} senators (P1/P2), with DW-NOMINATE first-dimension scores (Voteview). The latent scale of each period is mapped onto NOMINATE units through the anchors, which bridges the periods.", ""]
         pilot = OUT / "comparisons.jsonl"
-        if pilot.exists():
+        if pilot.exists() and not RULER:
             old = pd.DataFrame([json.loads(l) for l in open(pilot)]).set_index("pair_id")
             m = comp[comp.kind == "show-show"].set_index("pair_id").join(old[["chunk_a", "chunk_b", "answer"]], rsuffix="_pilot", how="inner")
             m = m[(m.chunk_a == m.chunk_a_pilot) & (m.chunk_b == m.chunk_b_pilot)]
@@ -352,9 +389,10 @@ def cmd_fit(args):
         dfa = fit_period(comp, period, n_boot=args.boot)
         df = dfa[~dfa.show_id.str.startswith("SEN:")].copy(); A = dfa[dfa.show_id.str.startswith("SEN:")].copy()
         if ANCHORED and len(A):
-            A["nominate"] = [nom.nominate_dim1.get((period, s), np.nan) for s in A.show_id]
-            A["party"] = [nom.party.get((period, s), "") for s in A.show_id]
-            A["name"] = [nom.show_name.get((period, s), s) for s in A.show_id]
+            aper = RULER_PERIOD if RULER else period
+            A["nominate"] = [nom.nominate_dim1.get((aper, s), np.nan) for s in A.show_id]
+            A["party"] = [nom.party.get((aper, s), "") for s in A.show_id]
+            A["name"] = [nom.show_name.get((aper, s), s) for s in A.show_id]
             A = A.dropna(subset=["nominate"])
             b, a = np.polyfit(A.nominate, A.theta, 1)          # theta = a + b * NOMINATE (NOMINATE is the near-error-free side)
             dfa["nominate_scale"] = (dfa.theta - a) / b; df["nominate_scale"] = (df.theta - a) / b; A["nominate_scale"] = (A.theta - a) / b
@@ -365,7 +403,7 @@ def cmd_fit(args):
                 b1, a1 = np.polyfit(h1.nominate, h1.theta, 1); pred = (h2.theta - a1) / b1
                 sp.append(spearmanr(pred, h2.nominate).statistic); rmse.append(np.sqrt(np.mean((pred - h2.nominate) ** 2)))
             wrong = int(((A.party == "D") & (A.theta > A[A.party == "R"].theta.min())).sum() + ((A.party == "R") & (A.theta < A[A.party == "D"].theta.max())).sum())
-            lines += [f"## Period {period}: anchors ({len(A)} senators: {(A.party == 'D').sum()} D, {(A.party == 'R').sum()} R, {(A.party == 'I').sum()} I)", "",
+            lines += [f"## Period {period}: {'ruler' if RULER else 'anchors'} ({len(A)} senators: {(A.party == 'D').sum()} D, {(A.party == 'R').sum()} R, {(A.party == 'I').sum()} I)", "",
                       f"- Anchor θ vs DW-NOMINATE dim 1: Spearman {rs.statistic:.2f}, Pearson {rp.statistic:.2f}; party means θ (show-SD units) D {A[A.party == 'D'].z.mean():+.2f}, R {A[A.party == 'R'].z.mean():+.2f}; senators inside the other party's range: {wrong}.",
                       f"- Split-half recovery of NOMINATE (map fitted on half the senators, applied to the other half, 200 splits): Spearman {np.mean(sp):.2f} (sd {np.std(sp):.2f}), RMSE {np.mean(rmse):.2f} NOMINATE units (anchor NOMINATE SD {A.nominate.std():.2f}).",
                       f"- Map: θ = {a:+.2f} + {b:.2f} × NOMINATE; one show-SD of θ = {df.theta.std() / b:.2f} NOMINATE units. Shows placed on the NOMINATE scale: median {df.nominate_scale.median():+.2f}, IQR {df.nominate_scale.quantile(.25):+.2f} to {df.nominate_scale.quantile(.75):+.2f}; "
@@ -391,13 +429,17 @@ def cmd_fit(args):
         if len(d) >= 5:
             lines.append(f"- Brookings matched shows (n={len(d)}): mean z by Brookings label {d.groupby('brookings').z.mean().round(2).to_dict()}.")
         lines += ["", "Most left / most right (z):", ", ".join(f"{so.show.get(s, s)} ({z:+.2f})" for s, z in df.nsmallest(5, 'z')[['show_id', 'z']].values), "", ", ".join(f"{so.show.get(s, s)} ({z:+.2f})" for s, z in df.nlargest(5, 'z')[['show_id', 'z']].values), ""]
-    allf = pd.concat(fits); allf.to_csv(OUT / ("positions_anchored.csv" if ANCHORED else "positions.csv"), index=False)
+    allf = pd.concat(fits); allf.to_csv(OUT / ("positions_ruler.csv" if RULER else "positions_anchored.csv" if ANCHORED else "positions.csv"), index=False)
     if len(fits) == 2:
         f1, f2 = (f[~f.show_id.str.startswith("SEN:")] for f in fits)
         cols = ["show_id", "z"] + (["nominate_scale"] if ANCHORED else [])
         both = f1[cols].merge(f2[cols], on="show_id", suffixes=("_P1", "_P2"))
         r = spearmanr(both.z_P1, both.z_P2)
         lines += ["## Across periods", "", f"- Shows in both periods: {len(both)}; Spearman of within-period z, P1 vs P2: {r.statistic:.2f}" + ("." if ANCHORED else " (each period scaled relative to itself; no external bridge yet).")]
+        if RULER:
+            r1, r2 = (f[f.show_id.str.startswith("SEN:")].set_index("show_id") for f in fits)
+            cm = r1[["theta", "z"]].join(r2[["theta", "z"]], lsuffix="_P1", rsuffix="_P2").dropna()
+            lines.append(f"- Ruler stability: the same {len(cm)} senators' passages fitted inside each period give positions with Spearman {spearmanr(cm.theta_P1, cm.theta_P2).statistic:.2f} (P1 fit vs P2 fit); their mean z (show-SD units) {cm.z_P1.mean():+.2f} in P1 vs {cm.z_P2.mean():+.2f} in P2, i.e. the show distribution sits {'further left of' if cm.z_P2.mean() > cm.z_P1.mean() else 'closer to / right of'} the ruler in P2.")
         if ANCHORED:
             d = both.nominate_scale_P2 - both.nominate_scale_P1
             rp = pearsonr(both.nominate_scale_P1, both.nominate_scale_P2)
@@ -406,7 +448,7 @@ def cmd_fit(args):
                       f"- Largest moves: right {', '.join(f'{so.show.get(s, s)} ({v:+.2f})' for s, v in both.assign(d=d).nlargest(3, 'd')[['show_id', 'd']].values)}; left {', '.join(f'{so.show.get(s, s)} ({v:+.2f})' for s, v in both.assign(d=d).nsmallest(3, 'd')[['show_id', 'd']].values)}."]
         lines.append("")
     lines += [f"API cost so far: ${cost():.2f} (this fit run only counts fit-time usage; see logs for scoring cost).", ""]
-    (ROOT / ("results/pairwise_anchored.md" if ANCHORED else "results/pairwise_pilot.md")).write_text("\n".join(lines))
+    (ROOT / ("results/pairwise_ruler.md" if RULER else "results/pairwise_anchored.md" if ANCHORED else "results/pairwise_pilot.md")).write_text("\n".join(lines))
     print("\n".join(lines))
 
 
@@ -419,14 +461,16 @@ def main():
     f = sub.add_parser("fit"); f.add_argument("--boot", type=int, default=200)
     for x in (b, c, f):
         x.add_argument("--anchored", action="store_true", help="include Senate anchors (anchors.csv); separate comparison file and report")
+        x.add_argument("--ruler", action="store_true", help="fixed ruler: the P1 anchors are the reference set for every period (implies --anchored)")
     for x in (b, c):
         x.add_argument("--tpm", type=int, default=None, help="tokens-per-minute budget for the pacer (default: score_ideology's 200k at 560 tokens/call)")
         x.add_argument("--tokens-per-call", type=int, default=560)
     args = ap.parse_args()
     if getattr(args, "tpm", None):
         score_ideology.MIN_INTERVAL = 60.0 / (args.tpm / args.tokens_per_call) * 1.1
-    global ANCHORED
-    ANCHORED = bool(getattr(args, "anchored", False))
+    global ANCHORED, RULER
+    RULER = bool(getattr(args, "ruler", False))
+    ANCHORED = bool(getattr(args, "anchored", False)) or RULER
     {"prepare": cmd_prepare, "breakdown": cmd_breakdown, "compare": cmd_compare, "fit": cmd_fit}[args.cmd](args)
 
 
