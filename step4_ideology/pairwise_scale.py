@@ -41,7 +41,9 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "step4_ideology"))
+import score_ideology  # noqa: E402
 from score_ideology import load_env, pace, _usage, PRICE_IN, PRICE_OUT  # noqa: E402
+_errors = {"n": 0}
 
 OUT = ROOT / "data/output/pairwise"
 MODEL = "gpt-5.4-mini-2026-03-17"
@@ -53,15 +55,23 @@ SEED = 20261128
 LABEL7 = {"strongly_liberal": -3, "moderately_liberal": -2, "slightly_liberal": -1, "moderate": 0,
           "slightly_conservative": 1, "moderately_conservative": 2, "strongly_conservative": 3}
 
-SYSTEM_BREAK = "You are a research assistant extracting the policy positions a speaker takes in a podcast transcript passage. Return only valid JSON."
-PROMPT_BREAK = """Passage from a US political podcast, published {date}:
+# anchored design (--anchored): Senate floor-speech passages from senate_anchors.py join as pseudo-shows "SEN:<bioguide>"
+ANCHOR_MATCHUPS = 12   # anchor opponents per show per period
+ANCHOR_SELF = 12       # anchor opponents per anchor per period
+ANCHORED = False
+GENRE = {"show": "a US political podcast", "anchor": "a US Senate floor speech (Congressional Record)"}
+
+SYSTEM_BREAK = "You are a research assistant extracting the policy positions a speaker takes in a transcript passage. Return only valid JSON."
+PROMPT_BREAK = """Passage from {genre}, {date}:
 
 {text}
 
 List the policy positions the SPEAKER personally takes or endorses in this passage, one per line in the form "issue: stance", at most 6 lines. Include only positions the speaker holds; do not include positions they merely describe, quote or attack. Do not evaluate or rate anything. If the speaker takes no identifiable policy position, write exactly: none"""
 
 SYSTEM_CMP = "You are a research assistant comparing the policy positions of two speakers. Return only valid JSON."
-PROMPT_CMP = """Two speakers on US political podcasts, both recorded in {period}. Their stated policy positions, as extracted from one passage each:
+PROMPT_CMP_PILOT = """Two speakers on US political podcasts, both recorded in {period}. Their stated policy positions, as extracted from one passage each:"""
+PROMPT_CMP_ANCHORED = """Two US political speakers, both recorded in {period}. Their stated policy positions, as extracted from one passage each:"""
+PROMPT_CMP = """{head}
 
 Speaker A:
 {a}
@@ -99,6 +109,8 @@ def ask(cl, system, prompt, schema, max_tokens, tries=5):
                     _usage["out"] += getattr(u, "completion_tokens", 0) or 0
             return json.loads(r.choices[0].message.content)
         except Exception as e:
+            with _lock:
+                _errors["n"] += 1
             if k == tries - 1:
                 print(f"    give up: {type(e).__name__} {str(e)[:100]}", flush=True)
                 return None
@@ -138,10 +150,23 @@ def cmd_prepare(args):
     print(f"passages: {len(p):,}; shows per period: {p.groupby('period').show_id.nunique().to_dict()}")
 
 
+def load_passages() -> pd.DataFrame:
+    """podcast passages (kind=show) plus, under --anchored, Senate anchors (kind=anchor)."""
+    p = pd.read_csv(OUT / "passages.csv", dtype=str); p["kind"] = "show"
+    if ANCHORED:
+        a = pd.read_csv(OUT / "anchors.csv", dtype=str); a["kind"] = "anchor"
+        p = pd.concat([p, a[p.columns.intersection(a.columns).tolist() + ["nominate_dim1"]]], ignore_index=True)
+    return p
+
+
+def comp_path() -> Path:
+    return OUT / ("comparisons_anchored.jsonl" if ANCHORED else "comparisons.jsonl")
+
+
 # ----------------------------------------------------------------------------- breakdown
 
 def cmd_breakdown(args):
-    p = pd.read_csv(OUT / "passages.csv", dtype=str)
+    p = load_passages()
     out = OUT / "breakdowns.jsonl"
     done = set()
     if out.exists():
@@ -151,7 +176,7 @@ def cmd_breakdown(args):
     cl = client(); schema = jschema("positions", {"positions": {"type": "string"}})
     f = open(out, "a")
     def one(r):
-        res = ask(cl, SYSTEM_BREAK, PROMPT_BREAK.format(date=r.pub_date, text=r.text), schema, 320)
+        res = ask(cl, SYSTEM_BREAK, PROMPT_BREAK.format(genre=GENRE[r.kind], date=r.pub_date, text=r.text), schema, 320)
         return r.chunk_id, (res or {}).get("positions")
     n = 0; t0 = time.monotonic()
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
@@ -170,7 +195,7 @@ def cmd_breakdown(args):
 # ----------------------------------------------------------------------------- compare
 
 def cmd_compare(args):
-    p = pd.read_csv(OUT / "passages.csv", dtype=str)
+    p = load_passages()
     br = {}
     for l in open(OUT / "breakdowns.jsonl"):
         d = json.loads(l); br[d["chunk_id"]] = d["positions"]
@@ -178,35 +203,48 @@ def cmd_compare(args):
     usable = p[p.positions.notna() & (p.positions.str.strip().str.lower() != "none") & (p.positions.str.len() > 8)]
     print(f"passages with positions: {len(usable):,} of {len(p):,} ({len(usable) / len(p):.0%})")
     rng = random.Random(SEED + 1)
-    out = OUT / "comparisons.jsonl"
+    out = comp_path()
     done = set()
     if out.exists():
         done = {json.loads(l)["pair_id"] for l in open(out)}
+    rng_a = random.Random(SEED + 2)   # anchor draws on their own stream: show-show matchups stay identical to the pilot
     plan = []
+    def add(period, s, o, k, by, rng=rng):
+        a, b = rng.choice(by[s]), rng.choice(by[o])
+        for order in (0, 1):
+            pid = f"{period}:{s}:{o}:{k}:{order}"
+            first, second = (a, b) if order == 0 else (b, a)
+            if pid in done:
+                continue
+            plan.append({"pair_id": pid, "period": period, "show_a": first["show_id"], "show_b": second["show_id"],
+                         "chunk_a": first["chunk_id"], "chunk_b": second["chunk_id"], "order": order,
+                         "pa": first["positions"], "pb": second["positions"],
+                         "l7a": first["label7"], "l7b": second["label7"]})
     for period in PERIODS:
         up = usable[usable.period == period]
-        shows = sorted(up.show_id.unique())
         by = {s: g.to_dict("records") for s, g in up.groupby("show_id")}
-        for s in shows:
+        shows = sorted(s for s in by if not s.startswith("SEN:"))
+        anchors = sorted(s for s in by if s.startswith("SEN:"))
+        for s in shows:                                   # show vs show: identical draws to the pilot (same seed)
             opps = [o for o in shows if o != s]
             for k in range(MATCHUPS):
-                o = rng.choice(opps)
-                a, b = rng.choice(by[s]), rng.choice(by[o])
-                for order in (0, 1):
-                    pid = f"{period}:{s}:{o}:{k}:{order}"
-                    if pid in done:
-                        continue
-                    first, second = (a, b) if order == 0 else (b, a)
-                    plan.append({"pair_id": pid, "period": period, "show_a": first["show_id"], "show_b": second["show_id"],
-                                 "chunk_a": first["chunk_id"], "chunk_b": second["chunk_id"], "order": order,
-                                 "pa": first["positions"], "pb": second["positions"],
-                                 "l7a": first["label7"], "l7b": second["label7"]})
+                add(period, s, rng.choice(opps), k, by)
+        if ANCHORED:
+            for s in shows:                               # show vs anchor
+                for k in range(ANCHOR_MATCHUPS):
+                    add(period, s, rng_a.choice(anchors), f"a{k}", by, rng_a)
+            for s in anchors:                             # anchor vs anchor
+                opps = [o for o in anchors if o != s]
+                for k in range(ANCHOR_SELF):
+                    add(period, s, rng_a.choice(opps), f"a{k}", by, rng_a)
+        print(f"  {period}: {len(shows)} shows, {len(anchors)} anchors")
     print(f"comparisons to run: {len(plan):,} ({len(done):,} done)")
     cl = client(); schema = jschema("answer", {"answer": {"type": "string", "enum": ["A", "B", "Tie"]}})
     f = open(out, "a")
     labels = {"P1": "2019-2021", "P2": "2024-2026"}
     def one(d):
-        res = ask(cl, SYSTEM_CMP, PROMPT_CMP.format(period=labels[d["period"]], a=d["pa"], b=d["pb"]), schema, 48)
+        head = (PROMPT_CMP_ANCHORED if ANCHORED else PROMPT_CMP_PILOT).format(period=labels[d["period"]])
+        res = ask(cl, SYSTEM_CMP, PROMPT_CMP.format(head=head, period=labels[d["period"]], a=d["pa"], b=d["pb"]), schema, 48)
         return d, (res or {}).get("answer")
     n = 0; t0 = time.monotonic()
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
@@ -219,7 +257,7 @@ def cmd_compare(args):
                     f.write(json.dumps(rec) + "\n"); f.flush()
             n += 1
             if n % 1000 == 0:
-                print(f"  {n:,}/{len(plan):,}  ${cost():.2f}  {n / (time.monotonic() - t0) * 60:.0f}/min", flush=True)
+                print(f"  {n:,}/{len(plan):,}  ${cost():.2f}  {n / (time.monotonic() - t0) * 60:.0f}/min  api errors/retries {_errors['n']}", flush=True)
     print(f"compare done: ${cost():.2f}")
 
 
@@ -265,16 +303,33 @@ def fit_period(comp: pd.DataFrame, period: str, n_boot: int = 200, seed: int = S
         for it in items: boots[it].append(th.get(it, np.nan))
     df = pd.DataFrame({"show_id": items, "theta": [theta[i] for i in items],
                        "se": [np.nanstd(boots[i]) for i in items], "n_comparisons": [int(((c.show_a == i) | (c.show_b == i)).sum()) for i in items]})
-    df["z"] = (df.theta - df.theta.mean()) / df.theta.std()
+    sh = df[~df.show_id.str.startswith("SEN:")]
+    df["z"] = (df.theta - sh.theta.mean()) / sh.theta.std()     # anchors expressed in show-SD units
     df["period"] = period
     return df
 
 
 def cmd_fit(args):
     from scipy.stats import spearmanr, pearsonr
-    comp = pd.DataFrame([json.loads(l) for l in open(OUT / "comparisons.jsonl")])
+    comp = pd.DataFrame([json.loads(l) for l in open(comp_path())])
     comp["key"] = comp.pair_id.str.rsplit(":", n=1).str[0]
-    lines = ["# Pairwise position scaling: sandbox pilot", "", f"Model `{MODEL}`; {len(comp):,} comparisons; periods {PERIODS}; {PER_SHOW} passages and {MATCHUPS} matchups per show per period, both orderings.", ""]
+    comp["kind"] = np.where(comp.show_a.str.startswith("SEN:") & comp.show_b.str.startswith("SEN:"), "anchor-anchor",
+                            np.where(comp.show_a.str.startswith("SEN:") | comp.show_b.str.startswith("SEN:"), "show-anchor", "show-show"))
+    if ANCHORED:
+        anc = pd.read_csv(OUT / "anchors.csv", dtype={"show_id": str})
+        nom = anc.drop_duplicates(["period", "show_id"]).set_index(["period", "show_id"])
+        lines = ["# Pairwise position scaling with Senate anchors: sandbox run", "",
+                 f"Model `{MODEL}`; {len(comp):,} comparisons ({comp.kind.value_counts().to_dict()}); periods {PERIODS}; {PER_SHOW} passages and {MATCHUPS} show matchups + {ANCHOR_MATCHUPS} anchor matchups per show per period; {ANCHOR_SELF} anchor-anchor matchups per senator; both orderings. "
+                 f"Anchors: Senate floor-speech passages (Congressional Record via govinfo) from {nom.groupby(level=0).size().to_dict()} senators (P1/P2), with DW-NOMINATE first-dimension scores (Voteview). The latent scale of each period is mapped onto NOMINATE units through the anchors, which bridges the periods.", ""]
+        pilot = OUT / "comparisons.jsonl"
+        if pilot.exists():
+            old = pd.DataFrame([json.loads(l) for l in open(pilot)]).set_index("pair_id")
+            m = comp[comp.kind == "show-show"].set_index("pair_id").join(old[["chunk_a", "chunk_b", "answer"]], rsuffix="_pilot", how="inner")
+            m = m[(m.chunk_a == m.chunk_a_pilot) & (m.chunk_b == m.chunk_b_pilot)]
+            if len(m):
+                lines += [f"- Test-retest: {len(m):,} show-show comparisons were re-run on identical passage pairs (new prompt header, fresh calls); the verdict agrees with the pilot's in {(m.answer == m.answer_pilot).mean():.1%}.", ""]
+    else:
+        lines = ["# Pairwise position scaling: sandbox pilot", "", f"Model `{MODEL}`; {len(comp):,} comparisons; periods {PERIODS}; {PER_SHOW} passages and {MATCHUPS} matchups per show per period, both orderings.", ""]
     # order consistency & ties
     def flip(a): return {"A": "B", "B": "A", "Tie": "Tie"}[a]
     g = comp.groupby("key").apply(lambda d: None if len(d) < 2 else (d.sort_values("order").answer.iloc[0], flip(d.sort_values("order").answer.iloc[1])))
@@ -294,7 +349,31 @@ def cmd_fit(args):
     fits = []
     for period in PERIODS:
         if (comp.period == period).sum() == 0: continue
-        df = fit_period(comp, period, n_boot=args.boot); fits.append(df)
+        dfa = fit_period(comp, period, n_boot=args.boot)
+        df = dfa[~dfa.show_id.str.startswith("SEN:")].copy(); A = dfa[dfa.show_id.str.startswith("SEN:")].copy()
+        if ANCHORED and len(A):
+            A["nominate"] = [nom.nominate_dim1.get((period, s), np.nan) for s in A.show_id]
+            A["party"] = [nom.party.get((period, s), "") for s in A.show_id]
+            A["name"] = [nom.show_name.get((period, s), s) for s in A.show_id]
+            A = A.dropna(subset=["nominate"])
+            b, a = np.polyfit(A.nominate, A.theta, 1)          # theta = a + b * NOMINATE (NOMINATE is the near-error-free side)
+            dfa["nominate_scale"] = (dfa.theta - a) / b; df["nominate_scale"] = (df.theta - a) / b; A["nominate_scale"] = (A.theta - a) / b
+            rs = spearmanr(A.theta, A.nominate); rp = pearsonr(A.theta, A.nominate)
+            rng_s = np.random.default_rng(SEED); sp, rmse = [], []
+            for _ in range(200):
+                idx = rng_s.permutation(len(A)); h1, h2 = A.iloc[idx[: len(A) // 2]], A.iloc[idx[len(A) // 2:]]
+                b1, a1 = np.polyfit(h1.nominate, h1.theta, 1); pred = (h2.theta - a1) / b1
+                sp.append(spearmanr(pred, h2.nominate).statistic); rmse.append(np.sqrt(np.mean((pred - h2.nominate) ** 2)))
+            wrong = int(((A.party == "D") & (A.theta > A[A.party == "R"].theta.min())).sum() + ((A.party == "R") & (A.theta < A[A.party == "D"].theta.max())).sum())
+            lines += [f"## Period {period}: anchors ({len(A)} senators: {(A.party == 'D').sum()} D, {(A.party == 'R').sum()} R, {(A.party == 'I').sum()} I)", "",
+                      f"- Anchor θ vs DW-NOMINATE dim 1: Spearman {rs.statistic:.2f}, Pearson {rp.statistic:.2f}; party means θ (show-SD units) D {A[A.party == 'D'].z.mean():+.2f}, R {A[A.party == 'R'].z.mean():+.2f}; senators inside the other party's range: {wrong}.",
+                      f"- Split-half recovery of NOMINATE (map fitted on half the senators, applied to the other half, 200 splits): Spearman {np.mean(sp):.2f} (sd {np.std(sp):.2f}), RMSE {np.mean(rmse):.2f} NOMINATE units (anchor NOMINATE SD {A.nominate.std():.2f}).",
+                      f"- Map: θ = {a:+.2f} + {b:.2f} × NOMINATE; one show-SD of θ = {df.theta.std() / b:.2f} NOMINATE units. Shows placed on the NOMINATE scale: median {df.nominate_scale.median():+.2f}, IQR {df.nominate_scale.quantile(.25):+.2f} to {df.nominate_scale.quantile(.75):+.2f}; "
+                      f"{int((df.nominate_scale < A.nominate.min()).sum())} shows left of the most liberal senator ({A.nominate.min():+.2f}), {int((df.nominate_scale > A.nominate.max()).sum())} right of the most conservative ({A.nominate.max():+.2f}).",
+                      "", "Anchors most left / most right (θ in show-SD units, NOMINATE in brackets):",
+                      ", ".join(f"{n} ({z:+.2f} [{v:+.2f}])" for n, z, v in A.nsmallest(4, 'theta')[['name', 'z', 'nominate']].values), "",
+                      ", ".join(f"{n} ({z:+.2f} [{v:+.2f}])" for n, z, v in A.nlargest(4, 'theta')[['name', 'z', 'nominate']].values), ""]
+        fits.append(dfa)
         df["side"] = df.show_id.map(so.side); df["inten"] = df.show_id.map(so.inten); df["lean"] = df.show_id.map(so.lean)
         df["cfscore"] = pd.to_numeric(df.show_id.map(dime.avg_host_cfscore), errors="coerce")
         df["brookings"] = df.show_id.map(lv.brookings_partisan_leaning)
@@ -312,13 +391,22 @@ def cmd_fit(args):
         if len(d) >= 5:
             lines.append(f"- Brookings matched shows (n={len(d)}): mean z by Brookings label {d.groupby('brookings').z.mean().round(2).to_dict()}.")
         lines += ["", "Most left / most right (z):", ", ".join(f"{so.show.get(s, s)} ({z:+.2f})" for s, z in df.nsmallest(5, 'z')[['show_id', 'z']].values), "", ", ".join(f"{so.show.get(s, s)} ({z:+.2f})" for s, z in df.nlargest(5, 'z')[['show_id', 'z']].values), ""]
-    allf = pd.concat(fits); allf.to_csv(OUT / "positions.csv", index=False)
+    allf = pd.concat(fits); allf.to_csv(OUT / ("positions_anchored.csv" if ANCHORED else "positions.csv"), index=False)
     if len(fits) == 2:
-        both = fits[0][["show_id", "z"]].merge(fits[1][["show_id", "z"]], on="show_id", suffixes=("_P1", "_P2"))
+        f1, f2 = (f[~f.show_id.str.startswith("SEN:")] for f in fits)
+        cols = ["show_id", "z"] + (["nominate_scale"] if ANCHORED else [])
+        both = f1[cols].merge(f2[cols], on="show_id", suffixes=("_P1", "_P2"))
         r = spearmanr(both.z_P1, both.z_P2)
-        lines += [f"## Across periods", "", f"- Shows in both periods: {len(both)}; Spearman of positions P1 vs P2: {r.statistic:.2f} (each period scaled relative to itself; no external bridge yet).", ""]
+        lines += ["## Across periods", "", f"- Shows in both periods: {len(both)}; Spearman of within-period z, P1 vs P2: {r.statistic:.2f}" + ("." if ANCHORED else " (each period scaled relative to itself; no external bridge yet).")]
+        if ANCHORED:
+            d = both.nominate_scale_P2 - both.nominate_scale_P1
+            rp = pearsonr(both.nominate_scale_P1, both.nominate_scale_P2)
+            lines += [f"- Bridged through the anchors (NOMINATE units): Pearson {rp.statistic:.2f}; mean change P2 − P1 {d.mean():+.3f} (sd {d.std():.2f}); {int((d > 0).sum())} shows moved right, {int((d < 0).sum())} left; "
+                      f"mean |change| {d.abs().mean():.2f} vs median bootstrap SE in NOMINATE units {(allf[~allf.show_id.str.startswith('SEN:')].se / allf.theta.std() * both.nominate_scale_P1.std()).median():.2f}.",
+                      f"- Largest moves: right {', '.join(f'{so.show.get(s, s)} ({v:+.2f})' for s, v in both.assign(d=d).nlargest(3, 'd')[['show_id', 'd']].values)}; left {', '.join(f'{so.show.get(s, s)} ({v:+.2f})' for s, v in both.assign(d=d).nsmallest(3, 'd')[['show_id', 'd']].values)}."]
+        lines.append("")
     lines += [f"API cost so far: ${cost():.2f} (this fit run only counts fit-time usage; see logs for scoring cost).", ""]
-    (ROOT / "results/pairwise_pilot.md").write_text("\n".join(lines))
+    (ROOT / ("results/pairwise_anchored.md" if ANCHORED else "results/pairwise_pilot.md")).write_text("\n".join(lines))
     print("\n".join(lines))
 
 
@@ -329,7 +417,16 @@ def main():
     b = sub.add_parser("breakdown"); b.add_argument("--workers", type=int, default=4)
     c = sub.add_parser("compare"); c.add_argument("--workers", type=int, default=4)
     f = sub.add_parser("fit"); f.add_argument("--boot", type=int, default=200)
+    for x in (b, c, f):
+        x.add_argument("--anchored", action="store_true", help="include Senate anchors (anchors.csv); separate comparison file and report")
+    for x in (b, c):
+        x.add_argument("--tpm", type=int, default=None, help="tokens-per-minute budget for the pacer (default: score_ideology's 200k at 560 tokens/call)")
+        x.add_argument("--tokens-per-call", type=int, default=560)
     args = ap.parse_args()
+    if getattr(args, "tpm", None):
+        score_ideology.MIN_INTERVAL = 60.0 / (args.tpm / args.tokens_per_call) * 1.1
+    global ANCHORED
+    ANCHORED = bool(getattr(args, "anchored", False))
     {"prepare": cmd_prepare, "breakdown": cmd_breakdown, "compare": cmd_compare, "fit": cmd_fit}[args.cmd](args)
 
 

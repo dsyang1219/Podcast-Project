@@ -48,6 +48,6 @@ The Hugh Hewitt Show: Highly Concentrated (+2.95), Life, Liberty & Levin Podcast
 
 ## Across periods
 
-- Shows in both periods: 99; Spearman of positions P1 vs P2: 0.69 (each period scaled relative to itself; no external bridge yet).
+- Shows in both periods: 99; Spearman of within-period z, P1 vs P2: 0.69 (each period scaled relative to itself; no external bridge yet).
 
 API cost so far: $0.00 (this fit run only counts fit-time usage; see logs for scoring cost).
