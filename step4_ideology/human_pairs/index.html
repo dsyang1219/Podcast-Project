@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pairwise judging</title>
+<style>
+:root{--bg:#f7f6f2;--fg:#1d1d1b;--mute:#6b6a66;--card:#fff;--line:#dcdad3;--acc:#2f5d8a;--ok:#2e7d4f;--hi:#fff5cc}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17181a;--fg:#ececea;--mute:#9a9a95;--card:#22232600;--card:#222326;--line:#3a3b3f;--acc:#7fb0e0;--ok:#6cc08b;--hi:#3a3620}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Georgia,"Times New Roman",serif}
+header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);font-family:system-ui,sans-serif;font-size:14px}
+header input{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+#bar{flex:1;min-width:120px;height:8px;background:var(--line);border-radius:4px;overflow:hidden}#bar i{display:block;height:100%;background:var(--ok);width:0}
+main{max-width:1200px;margin:0 auto;padding:16px}
+.q{font-family:system-ui,sans-serif;color:var(--mute);font-size:14px;margin:0 0 12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:800px){.pair{grid-template-columns:1fr}}
+.p{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;cursor:pointer;transition:border-color .1s}
+.p:hover{border-color:var(--acc)}.p.sel{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok) inset}
+.p h2{margin:0 0 8px;font:600 14px system-ui,sans-serif;color:var(--acc)}.p div{white-space:pre-wrap}
+.ans{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0;font-family:system-ui,sans-serif}
+button{font:15px system-ui,sans-serif;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+button.sel{background:var(--ok);color:#fff;border-color:var(--ok)}button.nav{background:transparent}
+#note{flex:1;min-width:200px;font:14px system-ui,sans-serif;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+.k{color:var(--mute);font-size:12px}.hint{font-family:system-ui,sans-serif;font-size:13px;color:var(--mute);margin-top:8px}
+#gate{max-width:560px;margin:60px auto;font-family:system-ui,sans-serif}#gate p{line-height:1.5}
+</style></head><body>
+<div id="gate">
+<h1 style="font-size:22px">Pairwise judging</h1>
+<p>You will see two passages, each from a US political podcast or a Senate floor speech, recorded in the same years. The question is the one the model answered: <b>based only on the policy positions each speaker personally takes or endorses, whose positions are further to the RIGHT (more conservative)?</b> Ignore tone, intensity and who they attack; count only what the speaker themself stands for. Choose <b>Tie</b> when they are about equally placed or there is too little to compare.</p>
+<p>About 200 pairs, roughly a minute each. Your answers save as you go; you can stop and come back. Keys: <b>1</b>/<b>A</b>, <b>2</b>/<b>B</b>, <b>3</b>/<b>T</b> tie, <b>←</b> <b>→</b> move.</p>
+<p><label>Your name or initials (lower case, letters only): <input id="who" placeholder="e.g. dy"></label> <button id="go">Start</button></p>
+</div>
+<div id="app" style="display:none">
+<header><span>Coder <b id="coder"></b></span><span id="pos"></span><div id="bar"><i></i></div><span id="saved" class="k"></span></header>
+<main>
+<p class="q">Both recorded <b id="period"></b>. Based only on the policy positions each speaker personally takes or endorses, whose positions are further to the <b>RIGHT</b> (more conservative)?</p>
+<div class="pair"><section class="p" id="pa"><h2>Speaker A</h2><div id="ta"></div></section><section class="p" id="pb"><h2>Speaker B</h2><div id="tb"></div></section></div>
+<div class="ans"><button data-a="A">A is further right</button><button data-a="B">B is further right</button><button data-a="Tie">Tie / can't tell</button>
+<input id="note" placeholder="optional note (e.g. 'A quotes someone else', 'no positions in B')"><button class="nav" id="prev">← prev</button><button class="nav" id="next">next →</button></div>
+<p class="hint">Click a passage or press 1 / 2 / 3. Choosing an answer saves it and moves on; unanswered pairs are listed at the end.</p>
+</main></div>
+<script>
+let pairs=[],i=0,ans={},coder="",t0=Date.now();
+const $=s=>document.querySelector(s);
+try{const c=localStorage.getItem('coder');if(c)$('#who').value=c;}catch(e){}
+$('#go').onclick=start;$('#who').addEventListener('keydown',e=>{if(e.key==='Enter')start()});
+async function start(){coder=$('#who').value.toLowerCase().replace(/[^a-z0-9_\-]/g,'');if(!coder)return;
+ try{localStorage.setItem('coder',coder)}catch(e){}
+ pairs=await(await fetch('pairs.json')).json();
+ try{ans=await(await fetch('judgments/'+coder)).json()}catch(e){ans={}}
+ $('#gate').style.display='none';$('#app').style.display='';$('#coder').textContent=coder;
+ i=pairs.findIndex(p=>!ans[p.id]);if(i<0)i=0;show();}
+function show(){const p=pairs[i];$('#period').textContent=p.period;$('#ta').textContent=p.A;$('#tb').textContent=p.B;
+ const a=ans[p.id];$('#pa').classList.toggle('sel',a&&a.answer==='A');$('#pb').classList.toggle('sel',a&&a.answer==='B');
+ document.querySelectorAll('.ans button[data-a]').forEach(b=>b.classList.toggle('sel',a&&a.answer===b.dataset.a));
+ $('#note').value=a?a.note||'':'';const done=Object.keys(ans).length;$('#pos').textContent=`pair ${i+1} of ${pairs.length} · ${done} answered`;
+ $('#bar i').style.width=(100*done/pairs.length)+'%';t0=Date.now();window.scrollTo(0,0);}
+async function judge(a){const p=pairs[i];const note=$('#note').value;ans[p.id]={answer:a,note};show();
+ try{const r=await fetch('judge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pair_id:p.id,coder,answer:a,note,seconds:(Date.now()-t0)/1000})});
+  $('#saved').textContent=r.ok?'saved':'NOT SAVED';}catch(e){$('#saved').textContent='NOT SAVED (server down?)'}
+ setTimeout(()=>{if(i<pairs.length-1){i++;show()}else{const left=pairs.filter(q=>!ans[q.id]).length;if(left){i=pairs.findIndex(q=>!ans[q.id]);show()}else alert('All done, thank you.')}},200);}
+document.querySelectorAll('.ans button[data-a]').forEach(b=>b.onclick=()=>judge(b.dataset.a));
+$('#pa').onclick=()=>judge('A');$('#pb').onclick=()=>judge('B');
+$('#prev').onclick=()=>{if(i>0){i--;show()}};$('#next').onclick=()=>{if(i<pairs.length-1){i++;show()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.id==='note'&&!['ArrowLeft','ArrowRight'].includes(e.key))return;
+ const k=e.key.toLowerCase();if(k==='1'||k==='a')judge('A');else if(k==='2'||k==='b')judge('B');else if(k==='3'||k==='t')judge('Tie');
+ else if(e.key==='ArrowLeft')$('#prev').click();else if(e.key==='ArrowRight')$('#next').click();});
+</script></body></html>
