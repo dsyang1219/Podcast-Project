@@ -46,6 +46,10 @@ from score_ideology import load_env, pace, _usage, PRICE_IN, PRICE_OUT  # noqa: 
 _errors = {"n": 0}
 
 OUT = ROOT / "data/output/pairwise"
+ANCHORS = OUT / "anchors.csv"      # shared by variants
+VARIANT = ""                       # --variant host: own passages/breakdowns/comparisons under OUT/<variant>, reports suffixed _<variant>
+PER_SHOW_HOST = 45                 # host-only windows drawn per show per period (no politics pre-filter; "none" breakdowns drop out)
+HOST_PURITY = 0.8
 MODEL = "gpt-5.4-mini-2026-03-17"
 PERIODS = {"P1": (2019, 2021), "P2": (2024, 2026)}
 PER_SHOW = 30          # passages per show per period
@@ -159,7 +163,7 @@ def load_passages() -> pd.DataFrame:
     """podcast passages (kind=show) plus, under --anchored, Senate anchors (kind=anchor)."""
     p = pd.read_csv(OUT / "passages.csv", dtype=str); p["kind"] = "show"
     if ANCHORED:
-        a = pd.read_csv(OUT / "anchors.csv", dtype=str); a["kind"] = "anchor"
+        a = pd.read_csv(ANCHORS, dtype=str); a["kind"] = "anchor"
         p = pd.concat([p, a[p.columns.intersection(a.columns).tolist() + ["nominate_dim1"]]], ignore_index=True)
     return p
 
@@ -168,6 +172,62 @@ def comp_path() -> Path:
     if RULER:
         return OUT / "comparisons_ruler.jsonl"
     return OUT / ("comparisons_anchored.jsonl" if ANCHORED else "comparisons.jsonl")
+
+
+def cmd_prepare_host(args):
+    """Host-only passages from the sandbox speaker layer: segments spoken by an identified host
+    (speakers/episode_speakers.csv is_host = 1) with purity >= HOST_PURITY, concatenated per episode and
+    cut into ~125-word windows. Rotating-presenter feeds and guest-hosted episodes are excluded
+    (host_status != host_found). Seeds this variant's breakdowns and ruler-ruler verdicts from the main run."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    sb = ROOT / "sandbox"
+    ep = pd.read_csv(sb / "episodes.csv", dtype={"show_id": str, "episode_id": str})
+    ep = ep[ep.host_status == "host_found"].copy()
+    ep["year"] = pd.to_datetime(ep.pub_date, errors="coerce", utc=True).dt.year
+    sp = pd.read_csv(sb / "speakers/episode_speakers.csv", dtype={"show_id": str, "episode_id": str})
+    hosts = sp[sp.is_host == 1].groupby("episode_id").speaker.apply(set).to_dict()
+    so = pd.read_csv(ROOT / "data/output/show_level_outcomes.csv", dtype={"show_id": str}).set_index("show_id")
+    rng = random.Random(SEED)
+    rows = []
+    for period, (lo, hi) in PERIODS.items():
+        for sid, g in ep[ep.year.between(lo, hi)].groupby("show_id"):
+            cands = []
+            for r in g.itertuples():
+                f = sb / "diarization" / sid / f"{r.episode_id}.json"
+                if not f.exists() or r.episode_id not in hosts:
+                    continue
+                rec = json.load(open(f))
+                words = " ".join(sg["text"] for sg in rec["segments"] if sg["speaker"] in hosts[r.episode_id] and sg.get("purity", 0) >= HOST_PURITY).split()
+                n = len(words)
+                if n < 70:
+                    continue
+                k = max(1, round(n / 125)); step = n / k
+                wins = [" ".join(words[int(i * step): int((i + 1) * step)]) for i in range(k)]
+                wins = [w for w in wins if len(w.split()) >= 70]
+                rng.shuffle(wins)
+                for j, w in enumerate(wins[:3]):
+                    cands.append((r.episode_id, str(r.pub_date)[:10], j, w))
+            if len(cands) < MIN_PASSAGES:
+                continue
+            rng.shuffle(cands)
+            for eid, date, j, w in cands[:PER_SHOW_HOST]:
+                rows.append({"period": period, "show_id": sid, "show_name": so.show.get(sid, sid), "chunk_id": f"host_{eid}_{j}",
+                             "episode_id": eid, "pub_date": date, "label7": "", "text": w})
+    p = pd.DataFrame(rows)
+    p.to_csv(OUT / "passages.csv", index=False)
+    print(f"host-only passages: {len(p):,}; shows per period: {p.groupby('period').show_id.nunique().to_dict()}; median words {p.text.str.split().str.len().median():.0f}")
+    main_out = ROOT / "data/output/pairwise"
+    if VARIANT and main_out != OUT:
+        anchor_ids = set(pd.read_csv(ANCHORS, dtype=str).chunk_id)
+        with open(OUT / "breakdowns.jsonl", "w") as f:
+            for l in open(main_out / "breakdowns.jsonl"):
+                if json.loads(l)["chunk_id"] in anchor_ids:
+                    f.write(l)
+        with open(OUT / "comparisons_ruler.jsonl", "w") as f:
+            for l in open(main_out / "comparisons_ruler.jsonl"):
+                if json.loads(l)["period"] == "R":
+                    f.write(l)
+        print("seeded anchor breakdowns and ruler-ruler verdicts from the main run")
 
 
 # ----------------------------------------------------------------------------- breakdown
@@ -232,7 +292,7 @@ def cmd_compare(args):
         by = {s: g.to_dict("records") for s, g in up.groupby("show_id")}
         shows = sorted(s for s in by if not s.startswith("SEN:"))
         anchors = sorted(s for s in by if s.startswith("SEN:"))
-        if not RULER:                                     # (ruler mode reuses the anchored run's show-show verdicts)
+        if not RULER or not (OUT / "comparisons_anchored.jsonl").exists():   # ruler mode reuses the anchored run's show-show verdicts when present
             for s in shows:                               # show vs show: identical draws to the pilot (same seed)
                 opps = [o for o in shows if o != s]
                 for k in range(MATCHUPS):
@@ -263,8 +323,10 @@ def cmd_compare(args):
     f = open(out, "a")
     labels = {"P1": "2019-2021", "P2": "2024-2026"}
     def one(d):
-        if RULER:
+        if RULER and (d["show_a"].startswith("SEN:") or d["show_b"].startswith("SEN:")):
             head, judge = PROMPT_CMP_RULER, JUDGE_RULER
+        elif RULER:
+            head = PROMPT_CMP_ANCHORED.format(period=labels[d["period"]]); judge = JUDGE_PERIOD.format(period=labels[d["period"]])
         else:
             head = (PROMPT_CMP_ANCHORED if ANCHORED else PROMPT_CMP_PILOT).format(period=labels[d["period"]])
             judge = JUDGE_PERIOD.format(period=labels[d["period"]])
@@ -336,9 +398,13 @@ def fit_period(comp: pd.DataFrame, period: str, n_boot: int = 200, seed: int = S
 def cmd_fit(args):
     from scipy.stats import spearmanr, pearsonr
     comp = pd.DataFrame([json.loads(l) for l in open(comp_path())])
-    if RULER:   # show-show verdicts from the anchored run + ruler comparisons; ruler-ruler rows ("R") enter every period's fit
-        ss = pd.DataFrame([json.loads(l) for l in open(OUT / "comparisons_anchored.jsonl")])
-        ss = ss[~(ss.show_a.str.startswith("SEN:") | ss.show_b.str.startswith("SEN:"))]
+    if RULER:   # show-show verdicts (anchored run if present, else this file) + ruler comparisons; ruler-ruler rows ("R") enter every period's fit
+        is_ss = ~(comp.show_a.str.startswith("SEN:") | comp.show_b.str.startswith("SEN:"))
+        if (OUT / "comparisons_anchored.jsonl").exists():
+            ss = pd.DataFrame([json.loads(l) for l in open(OUT / "comparisons_anchored.jsonl")])
+            ss = ss[~(ss.show_a.str.startswith("SEN:") | ss.show_b.str.startswith("SEN:"))]
+        else:
+            ss = comp[is_ss].copy(); comp = comp[~is_ss]
         comp["period"] = comp.period.str.replace("^R(P)", r"\1", regex=True)      # "RP2" -> "P2"; "R" stays
         parts = [ss]
         for period in PERIODS:
@@ -349,7 +415,7 @@ def cmd_fit(args):
     comp["kind"] = np.where(comp.show_a.str.startswith("SEN:") & comp.show_b.str.startswith("SEN:"), "anchor-anchor",
                             np.where(comp.show_a.str.startswith("SEN:") | comp.show_b.str.startswith("SEN:"), "show-anchor", "show-show"))
     if ANCHORED:
-        anc = pd.read_csv(OUT / "anchors.csv", dtype={"show_id": str})
+        anc = pd.read_csv(ANCHORS, dtype={"show_id": str})
         nom = anc.drop_duplicates(["period", "show_id"]).set_index(["period", "show_id"])
         if RULER:
             lines = ["# Pairwise position scaling with a fixed Senate ruler: sandbox run", "",
@@ -430,6 +496,7 @@ def cmd_fit(args):
             lines.append(f"- Brookings matched shows (n={len(d)}): mean z by Brookings label {d.groupby('brookings').z.mean().round(2).to_dict()}.")
         lines += ["", "Most left / most right (z):", ", ".join(f"{so.show.get(s, s)} ({z:+.2f})" for s, z in df.nsmallest(5, 'z')[['show_id', 'z']].values), "", ", ".join(f"{so.show.get(s, s)} ({z:+.2f})" for s, z in df.nlargest(5, 'z')[['show_id', 'z']].values), ""]
     allf = pd.concat(fits); allf.to_csv(OUT / ("positions_ruler.csv" if RULER else "positions_anchored.csv" if ANCHORED else "positions.csv"), index=False)
+    suffix = f"_{VARIANT}" if VARIANT else ""
     if len(fits) == 2:
         f1, f2 = (f[~f.show_id.str.startswith("SEN:")] for f in fits)
         cols = ["show_id", "z"] + (["nominate_scale"] if ANCHORED else [])
@@ -448,17 +515,22 @@ def cmd_fit(args):
                       f"- Largest moves: right {', '.join(f'{so.show.get(s, s)} ({v:+.2f})' for s, v in both.assign(d=d).nlargest(3, 'd')[['show_id', 'd']].values)}; left {', '.join(f'{so.show.get(s, s)} ({v:+.2f})' for s, v in both.assign(d=d).nsmallest(3, 'd')[['show_id', 'd']].values)}."]
         lines.append("")
     lines += [f"API cost so far: ${cost():.2f} (this fit run only counts fit-time usage; see logs for scoring cost).", ""]
-    (ROOT / ("results/pairwise_ruler.md" if RULER else "results/pairwise_anchored.md" if ANCHORED else "results/pairwise_pilot.md")).write_text("\n".join(lines))
+    if VARIANT:
+        lines.insert(2, f"Variant `{VARIANT}`: show passages are host-only speech from the sandbox speaker layer (identified host voice, segment purity ≥ {HOST_PURITY}); {PER_SHOW_HOST} windows drawn per show per period, no politics pre-filter (passages without a stated position drop out at the breakdown step); rotating-presenter feeds and guest-hosted episodes excluded. Anchors, their breakdowns and the ruler-ruler verdicts are shared with the main run.")
+        lines.insert(3, "")
+    (ROOT / (f"results/pairwise_ruler{suffix}.md" if RULER else f"results/pairwise_anchored{suffix}.md" if ANCHORED else f"results/pairwise_pilot{suffix}.md")).write_text("\n".join(lines))
     print("\n".join(lines))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("prepare")
+    pr = sub.add_parser("prepare"); pr.add_argument("--host", action="store_true", help="host-only passages from the sandbox speaker layer")
     b = sub.add_parser("breakdown"); b.add_argument("--workers", type=int, default=4)
     c = sub.add_parser("compare"); c.add_argument("--workers", type=int, default=4)
     f = sub.add_parser("fit"); f.add_argument("--boot", type=int, default=200)
+    for x in (pr, b, c, f):
+        x.add_argument("--variant", default="", help="name of a passage variant (own directory under data/output/pairwise/)")
     for x in (b, c, f):
         x.add_argument("--anchored", action="store_true", help="include Senate anchors (anchors.csv); separate comparison file and report")
         x.add_argument("--ruler", action="store_true", help="fixed ruler: the P1 anchors are the reference set for every period (implies --anchored)")
@@ -468,9 +540,14 @@ def main():
     args = ap.parse_args()
     if getattr(args, "tpm", None):
         score_ideology.MIN_INTERVAL = 60.0 / (args.tpm / args.tokens_per_call) * 1.1
-    global ANCHORED, RULER
+    global ANCHORED, RULER, VARIANT, OUT
+    VARIANT = getattr(args, "variant", "") or ""
+    if VARIANT:
+        OUT = ROOT / "data/output/pairwise" / VARIANT
     RULER = bool(getattr(args, "ruler", False))
     ANCHORED = bool(getattr(args, "anchored", False)) or RULER
+    if args.cmd == "prepare" and args.host:
+        cmd_prepare_host(args); return
     {"prepare": cmd_prepare, "breakdown": cmd_breakdown, "compare": cmd_compare, "fit": cmd_fit}[args.cmd](args)
 
 
