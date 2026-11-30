@@ -30,8 +30,10 @@ LABEL = {"P1": "2019–2021", "P2": "2024–2026"}
 def verdicts(path: Path) -> pd.DataFrame:
     c = pd.DataFrame([json.loads(l) for l in open(path)])
     c["key"] = c.pair_id.str.rsplit(":", n=1).str[0]
-    first = c.key.str.split(":").str[1]
-    c["v"] = np.where(c.answer == "Tie", 0, np.where((c.answer == "A") == (c.show_a == first), 1, -1))   # +1: show named first in key judged further right
+    # "first" = the passage listed as chunk_a in the first-written row of the pair (rows are written in completion order, so
+    # this is NOT always the pair key's first show); verdicts are expressed relative to that passage by chunk id
+    cf = c.groupby("key").chunk_a.transform("first")
+    c["v"] = np.where(c.answer == "Tie", 0, np.where((c.answer == "A") == (c.chunk_a == cf), 1, -1))   # +1: chunk_first judged further right
     g = c.groupby("key").agg(period=("period", "first"), n=("v", "size"), vsum=("v", "sum"),
                              show_first=("show_a", lambda s: s.iloc[0]), show_second=("show_b", lambda s: s.iloc[0]),
                              chunk_first=("chunk_a", lambda s: s.iloc[0]), chunk_second=("chunk_b", lambda s: s.iloc[0]),
