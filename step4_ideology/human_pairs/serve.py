@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parents[1] / "data/output/pairwise/human"
-FIELDS = ["pair_id", "coder", "answer", "note", "seconds", "timestamp"]
+FIELDS = ["pair_id", "coder", "answer", "note", "seconds", "timestamp", "view"]
 
 
 class H(SimpleHTTPRequestHandler):
@@ -54,7 +54,7 @@ class H(SimpleHTTPRequestHandler):
             w = csv.DictWriter(f, fieldnames=FIELDS)
             if new: w.writeheader()
             w.writerow({"pair_id": d["pair_id"], "coder": coder, "answer": d["answer"], "note": str(d.get("note", ""))[:500].replace("\n", " "),
-                        "seconds": round(float(d.get("seconds", 0)), 1), "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S")})
+                        "seconds": round(float(d.get("seconds", 0)), 1), "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"), "view": str(d.get("view", ""))[:20]})
         return self._send(b'{"ok":true}')
 
 

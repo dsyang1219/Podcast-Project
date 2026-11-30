@@ -39,7 +39,7 @@ def main():
     if not coders:
         print("no judgments yet"); return
     llm = key.llm_A_right
-    lines = ["# Human check of the pairwise judge", "", f"{len(key)} pairs ({key.kind.value_counts().to_dict()}); coders see the raw passages; the LLM saw extracted positions. "
+    lines = ["# Human check of the pairwise judge", "", f"{len(key)} pairs ({key.kind.value_counts().to_dict()}); coders see the extracted 'issue: stance' lines the LLM judged (raw passage available on click). "
              "LLM verdict = `A`/`B` when both orderings agreed, `undecided` otherwise (inconsistent or Tie). 'Decided' agreement drops pairs where either side said Tie/undecided.", ""]
     lines += ["| comparison | n | exact (3-way) | kappa | n decided | decided agreement |", "|---|---|---|---|---|---|"]
     def row(name, r):

@@ -71,10 +71,14 @@ def main():
     order = list(df.index); rng.shuffle(order); df = df.loc[order].reset_index(drop=True)
     df["id"] = [f"h{i:03d}" for i in range(len(df))]
     df["first_shown_as_A"] = [rng.random() < 0.5 for _ in range(len(df))]
+    br = {}
+    for l in open(OUT / "breakdowns.jsonl"):
+        d = json.loads(l); br[d["chunk_id"]] = d["positions"]
     pairs = []
     for r in df.itertuples():
         a, b = (r.chunk_first, r.chunk_second) if r.first_shown_as_A else (r.chunk_second, r.chunk_first)
-        pairs.append({"id": r.id, "period": LABEL[r.period], "A": text.loc[a, "text"], "B": text.loc[b, "text"]})
+        pairs.append({"id": r.id, "period": LABEL[r.period], "A": text.loc[a, "text"], "B": text.loc[b, "text"],
+                      "posA": br.get(a, ""), "posB": br.get(b, "")})   # the extracted positions the LLM judge saw
     HUM.mkdir(parents=True, exist_ok=True)
     (HUM / "pairs.json").write_text(json.dumps(pairs, ensure_ascii=False, indent=0))
     df["llm_A_right"] = np.where(df.llm == "undecided", "undecided", np.where((df.llm == "first") == df.first_shown_as_A, "A", "B"))

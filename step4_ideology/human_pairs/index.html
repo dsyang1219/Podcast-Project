@@ -13,7 +13,10 @@ main{max-width:1200px;margin:0 auto;padding:16px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:800px){.pair{grid-template-columns:1fr}}
 .p{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;cursor:pointer;transition:border-color .1s}
 .p:hover{border-color:var(--acc)}.p.sel{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok) inset}
-.p h2{margin:0 0 8px;font:600 14px system-ui,sans-serif;color:var(--acc)}.p div{white-space:pre-wrap}
+.p h2{margin:0 0 8px;font:600 14px system-ui,sans-serif;color:var(--acc)}
+.pos{margin:0;padding:0;list-style:none;font-family:system-ui,sans-serif;font-size:15px}.pos li{padding:7px 0;border-top:1px solid var(--line)}.pos li:first-child{border-top:0}.pos b{display:block;font-weight:600}.pos span{color:var(--mute)}
+.pos li.none{color:var(--mute);font-style:italic}
+details{margin-top:12px;font-family:system-ui,sans-serif;font-size:14px}summary{cursor:pointer;color:var(--acc)}.tx{margin-top:8px;font:15px/1.6 Georgia,serif;color:var(--fg)}.tx p{margin:0 0 6px}
 .ans{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0;font-family:system-ui,sans-serif}
 button{font:15px system-ui,sans-serif;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
 button.sel{background:var(--ok);color:#fff;border-color:var(--ok)}button.nav{background:transparent}
@@ -23,7 +26,7 @@ button.sel{background:var(--ok);color:#fff;border-color:var(--ok)}button.nav{bac
 </style></head><body>
 <div id="gate">
 <h1 style="font-size:22px">Pairwise judging</h1>
-<p>You will see two passages, each from a US political podcast or a Senate floor speech, recorded in the same years. The question is the one the model answered: <b>based only on the policy positions each speaker personally takes or endorses, whose positions are further to the RIGHT (more conservative)?</b> Ignore tone, intensity and who they attack; count only what the speaker themself stands for. Choose <b>Tie</b> when they are about equally placed or there is too little to compare.</p>
+<p>You will see, for two speakers recorded in the same years (US political podcasts and some Senate floor speeches), the policy positions each one stated in one passage, listed as <i>issue: stance</i>. These lists are exactly what the model judged. The original passage is one click away under each list if you want context. The question is the one the model answered: <b>based only on the policy positions each speaker personally takes or endorses, whose positions are further to the RIGHT (more conservative)?</b> Ignore tone, intensity and who they attack; count only what the speaker themself stands for. Choose <b>Tie</b> when they are about equally placed or there is too little to compare.</p>
 <p>About 200 pairs, roughly a minute each. Your answers save as you go; you can stop and come back. Keys: <b>1</b>/<b>A</b>, <b>2</b>/<b>B</b>, <b>3</b>/<b>T</b> tie, <b>←</b> <b>→</b> move.</p>
 <p><label>Your name or initials (lower case, letters only): <input id="who" placeholder="e.g. dy"></label> <button id="go">Start</button></p>
 </div>
@@ -31,10 +34,10 @@ button.sel{background:var(--ok);color:#fff;border-color:var(--ok)}button.nav{bac
 <header><span>Coder <b id="coder"></b></span><span id="pos"></span><div id="bar"><i></i></div><span id="saved" class="k"></span></header>
 <main>
 <p class="q">Both recorded <b id="period"></b>. Based only on the policy positions each speaker personally takes or endorses, whose positions are further to the <b>RIGHT</b> (more conservative)?</p>
-<div class="pair"><section class="p" id="pa"><h2>Speaker A</h2><div id="ta"></div></section><section class="p" id="pb"><h2>Speaker B</h2><div id="tb"></div></section></div>
+<div class="pair"><section class="p" id="pa"><h2>Speaker A</h2><ul class="pos" id="la"></ul><details><summary>show the passage</summary><div class="tx" id="ta"></div></details></section><section class="p" id="pb"><h2>Speaker B</h2><ul class="pos" id="lb"></ul><details><summary>show the passage</summary><div class="tx" id="tb"></div></details></section></div>
 <div class="ans"><button data-a="A">A is further right</button><button data-a="B">B is further right</button><button data-a="Tie">Tie / can't tell</button>
 <input id="note" placeholder="optional note (e.g. 'A quotes someone else', 'no positions in B')"><button class="nav" id="prev">← prev</button><button class="nav" id="next">next →</button></div>
-<p class="hint">Click a passage or press 1 / 2 / 3. Choosing an answer saves it and moves on; unanswered pairs are listed at the end.</p>
+<p class="hint">Click a speaker's card or press 1 / 2 / 3. Choosing an answer saves it and moves on; unanswered pairs are listed at the end.</p>
 </main></div>
 <script>
 let pairs=[],i=0,ans={},coder="",t0=Date.now();
@@ -47,17 +50,20 @@ async function start(){coder=$('#who').value.toLowerCase().replace(/[^a-z0-9_\-]
  try{ans=await(await fetch('judgments/'+coder)).json()}catch(e){ans={}}
  $('#gate').style.display='none';$('#app').style.display='';$('#coder').textContent=coder;
  i=pairs.findIndex(p=>!ans[p.id]);if(i<0)i=0;show();}
-function show(){const p=pairs[i];$('#period').textContent=p.period;$('#ta').textContent=p.A;$('#tb').textContent=p.B;
+function posList(s){const u=document.createElement('ul');if(!s||s.trim().toLowerCase()==='none'){const li=document.createElement('li');li.className='none';li.textContent='no policy position stated in this passage';u.appendChild(li);return u.innerHTML}
+ s.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(line=>{const li=document.createElement('li');const k=line.indexOf(':');const b=document.createElement('b');b.textContent=k>0?line.slice(0,k).trim():line;li.appendChild(b);if(k>0){const sp=document.createElement('span');sp.textContent=line.slice(k+1).trim();li.appendChild(sp)}u.appendChild(li)});return u.innerHTML}
+function sentences(s){const d=document.createElement('div');(s.match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g)||[s]).forEach(x=>{const p=document.createElement('p');p.textContent=x.trim();d.appendChild(p)});return d.innerHTML}
+function show(){const p=pairs[i];$('#period').textContent=p.period;$('#la').innerHTML=posList(p.posA);$('#lb').innerHTML=posList(p.posB);$('#ta').innerHTML=sentences(p.A);$('#tb').innerHTML=sentences(p.B);document.querySelectorAll('details').forEach(d=>d.open=false);
  const a=ans[p.id];$('#pa').classList.toggle('sel',a&&a.answer==='A');$('#pb').classList.toggle('sel',a&&a.answer==='B');
  document.querySelectorAll('.ans button[data-a]').forEach(b=>b.classList.toggle('sel',a&&a.answer===b.dataset.a));
  $('#note').value=a?a.note||'':'';const done=Object.keys(ans).length;$('#pos').textContent=`pair ${i+1} of ${pairs.length} · ${done} answered`;
  $('#bar i').style.width=(100*done/pairs.length)+'%';t0=Date.now();window.scrollTo(0,0);}
 async function judge(a){const p=pairs[i];const note=$('#note').value;ans[p.id]={answer:a,note};show();
- try{const r=await fetch('judge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pair_id:p.id,coder,answer:a,note,seconds:(Date.now()-t0)/1000})});
+ try{const r=await fetch('judge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pair_id:p.id,coder,answer:a,note,seconds:(Date.now()-t0)/1000,view:'positions'})});
   $('#saved').textContent=r.ok?'saved':'NOT SAVED';}catch(e){$('#saved').textContent='NOT SAVED (server down?)'}
  setTimeout(()=>{if(i<pairs.length-1){i++;show()}else{const left=pairs.filter(q=>!ans[q.id]).length;if(left){i=pairs.findIndex(q=>!ans[q.id]);show()}else alert('All done, thank you.')}},200);}
 document.querySelectorAll('.ans button[data-a]').forEach(b=>b.onclick=()=>judge(b.dataset.a));
-$('#pa').onclick=()=>judge('A');$('#pb').onclick=()=>judge('B');
+$('#pa').onclick=e=>{if(!e.target.closest('details'))judge('A')};$('#pb').onclick=e=>{if(!e.target.closest('details'))judge('B')};
 $('#prev').onclick=()=>{if(i>0){i--;show()}};$('#next').onclick=()=>{if(i<pairs.length-1){i++;show()}};
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.id==='note'&&!['ArrowLeft','ArrowRight'].includes(e.key))return;
  const k=e.key.toLowerCase();if(k==='1'||k==='a')judge('A');else if(k==='2'||k==='b')judge('B');else if(k==='3'||k==='t')judge('Tie');
