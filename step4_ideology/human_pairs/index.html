@@ -40,13 +40,16 @@ button.sel{background:var(--ok);color:#fff;border-color:var(--ok)}button.nav{bac
 <p class="hint">Click a speaker's card or press 1 / 2 / 3. Choosing an answer saves it and moves on; unanswered pairs are listed at the end.</p>
 </main></div>
 <script>
-let pairs=[],i=0,ans={},coder="",t0=Date.now();
+let pairs=[],i=0,ans={},coder="",t0=Date.now(),retest=false;
+function seeded(n){let s=20261129;return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}}
 const $=s=>document.querySelector(s);
 try{const c=localStorage.getItem('coder');if(c)$('#who').value=c;}catch(e){}
 $('#go').onclick=start;$('#who').addEventListener('keydown',e=>{if(e.key==='Enter')start()});
 async function start(){coder=$('#who').value.toLowerCase().replace(/[^a-z0-9_\-]/g,'');if(!coder)return;
  try{localStorage.setItem('coder',coder)}catch(e){}
- pairs=await(await fetch('pairs.json')).json();
+ pairs=await(await fetch('pairs.json')).json();retest=coder.endsWith('_retest');
+ if(retest){const r=seeded();for(let k=pairs.length-1;k>0;k--){const m=Math.floor(r()*(k+1));[pairs[k],pairs[m]]=[pairs[m],pairs[k]]}
+  pairs=pairs.map(p=>({id:p.id,period:p.period,A:p.B,B:p.A,posA:p.posB,posB:p.posA,swapped:true}))}
  try{ans=await(await fetch('judgments/'+coder)).json()}catch(e){ans={}}
  $('#gate').style.display='none';$('#app').style.display='';$('#coder').textContent=coder;
  i=pairs.findIndex(p=>!ans[p.id]);if(i<0)i=0;show();}
@@ -54,12 +57,12 @@ function posList(s){const u=document.createElement('ul');if(!s||s.trim().toLower
  s.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(line=>{const li=document.createElement('li');const k=line.indexOf(':');const b=document.createElement('b');b.textContent=k>0?line.slice(0,k).trim():line;li.appendChild(b);if(k>0){const sp=document.createElement('span');sp.textContent=line.slice(k+1).trim();li.appendChild(sp)}u.appendChild(li)});return u.innerHTML}
 function sentences(s){const d=document.createElement('div');(s.match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g)||[s]).forEach(x=>{const p=document.createElement('p');p.textContent=x.trim();d.appendChild(p)});return d.innerHTML}
 function show(){const p=pairs[i];$('#period').textContent=p.period;$('#la').innerHTML=posList(p.posA);$('#lb').innerHTML=posList(p.posB);$('#ta').innerHTML=sentences(p.A);$('#tb').innerHTML=sentences(p.B);document.querySelectorAll('details').forEach(d=>d.open=false);
- const a=ans[p.id];$('#pa').classList.toggle('sel',a&&a.answer==='A');$('#pb').classList.toggle('sel',a&&a.answer==='B');
- document.querySelectorAll('.ans button[data-a]').forEach(b=>b.classList.toggle('sel',a&&a.answer===b.dataset.a));
+ const a0=ans[p.id];const flip=x=>p.swapped?({A:'B',B:'A'}[x]||x):x;const a=a0?{answer:flip(a0.answer),note:a0.note}:null;$('#pa').classList.toggle('sel',!!a&&a.answer==='A');$('#pb').classList.toggle('sel',!!a&&a.answer==='B');
+ document.querySelectorAll('.ans button[data-a]').forEach(b=>b.classList.toggle('sel',!!a&&a.answer===b.dataset.a));
  $('#note').value=a?a.note||'':'';const done=Object.keys(ans).length;$('#pos').textContent=`pair ${i+1} of ${pairs.length} · ${done} answered`;
  $('#bar i').style.width=(100*done/pairs.length)+'%';t0=Date.now();window.scrollTo(0,0);}
-async function judge(a){const p=pairs[i];const note=$('#note').value;const secs=(Date.now()-t0)/1000;ans[p.id]={answer:a,note};show();
- try{const r=await fetch('judge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pair_id:p.id,coder,answer:a,note,seconds:secs,view:'positions'})});
+async function judge(a){const p=pairs[i];const note=$('#note').value;const secs=(Date.now()-t0)/1000;if(p.swapped)a={A:'B',B:'A'}[a]||a;ans[p.id]={answer:a,note};show();
+ try{const r=await fetch('judge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pair_id:p.id,coder,answer:a,note,seconds:secs,view:p.swapped?'positions_retest':'positions'})});
   $('#saved').textContent=r.ok?'saved':'NOT SAVED';}catch(e){$('#saved').textContent='NOT SAVED (server down?)'}
  setTimeout(()=>{if(i<pairs.length-1){i++;show()}else{const left=pairs.filter(q=>!ans[q.id]).length;if(left){i=pairs.findIndex(q=>!ans[q.id]);show()}else alert('All done, thank you.')}},200);}
 document.querySelectorAll('.ans button[data-a]').forEach(b=>b.onclick=()=>judge(b.dataset.a));

@@ -45,7 +45,7 @@ def main():
     def row(name, r):
         if r["n"] == 0: return f"| {name} | 0 | | | | |"
         return f"| {name} | {r['n']} | {r['exact']:.2f} | {r['kappa']:.2f} | {r['n_decided']} | {r['decided']:.2f} |"
-    for a, b in combinations(coders, 2):
+    for a, b in combinations(coders, 2):   # a coder's '_retest' file counts as a second coder (same person, shuffled order, A/B swapped on screen)
         lines.append(row(f"{a} vs {b}", agree(coders[a].answer, coders[b].answer)))
     for c, d in coders.items():
         lines.append(row(f"LLM vs {c}", agree(llm, d.answer)))
