@@ -58,8 +58,8 @@ function show(){const p=pairs[i];$('#period').textContent=p.period;$('#la').inne
  document.querySelectorAll('.ans button[data-a]').forEach(b=>b.classList.toggle('sel',a&&a.answer===b.dataset.a));
  $('#note').value=a?a.note||'':'';const done=Object.keys(ans).length;$('#pos').textContent=`pair ${i+1} of ${pairs.length} · ${done} answered`;
  $('#bar i').style.width=(100*done/pairs.length)+'%';t0=Date.now();window.scrollTo(0,0);}
-async function judge(a){const p=pairs[i];const note=$('#note').value;ans[p.id]={answer:a,note};show();
- try{const r=await fetch('judge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pair_id:p.id,coder,answer:a,note,seconds:(Date.now()-t0)/1000,view:'positions'})});
+async function judge(a){const p=pairs[i];const note=$('#note').value;const secs=(Date.now()-t0)/1000;ans[p.id]={answer:a,note};show();
+ try{const r=await fetch('judge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pair_id:p.id,coder,answer:a,note,seconds:secs,view:'positions'})});
   $('#saved').textContent=r.ok?'saved':'NOT SAVED';}catch(e){$('#saved').textContent='NOT SAVED (server down?)'}
  setTimeout(()=>{if(i<pairs.length-1){i++;show()}else{const left=pairs.filter(q=>!ans[q.id]).length;if(left){i=pairs.findIndex(q=>!ans[q.id]);show()}else alert('All done, thank you.')}},200);}
 document.querySelectorAll('.ans button[data-a]').forEach(b=>b.onclick=()=>judge(b.dataset.a));
