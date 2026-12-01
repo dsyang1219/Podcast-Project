@@ -104,6 +104,53 @@ def figure(d, ref):
     fig.savefig(ROOT / "figures/pairwise_anchoring_matters.png", dpi=180, bbox_inches="tight"); fig.savefig(ROOT / "figures/pairwise_anchoring_matters.pdf", bbox_inches="tight")
 
 
+def panels(d, ref):
+    """the three panels as separate images (for the PDF memo)."""
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.edgecolor": GRID, "axes.labelcolor": INK, "xtick.color": MUTE, "ytick.color": MUTE,
+                         "axes.spines.top": False, "axes.spines.right": False, "text.color": INK})
+    ex = d.loc[EXAMPLES]; col = lambda lean: RED if lean == "R" else BLUE
+    for name, (c1, c2), ylab in [("without", ("z1", "z2"), "SD of that period's shows (0 = the period's average show)"),
+                                 ("with", ("n1", "n2"), "DW-NOMINATE units (2019-21 senators as reference)")]:
+        fig, ax = plt.subplots(figsize=(5.2, 5.0))
+        if c1 == "n1":
+            for party, lab in [("D", "median Democratic senator"), ("R", "median Republican senator")]:
+                v = ref[ref.party == party].nom.median(); ax.axhline(v, color=GRID, lw=1, zorder=0); ax.text(1.07, v, lab, va="center", ha="left", fontsize=7.5, color=MUTE)
+            for v, lab in [(ref.nom.min(), "most liberal senator"), (ref.nom.max(), "most conservative senator")]:
+                ax.axhline(v, color=GRID, lw=1, ls=(0, (2, 3)), zorder=0); ax.text(1.07, v, lab, va="center", ha="left", fontsize=7.5, color=MUTE)
+            ax.set_xlim(-1.75, 2.1)
+        else:
+            ax.axhline(0, color=GRID, lw=1, zorder=0); ax.set_xlim(-1.75, 1.1)
+        for sid, r in ex.iterrows():
+            ax.plot([0, 1], [r[c1], r[c2]], color=col(r.lean), lw=2.2, solid_capstyle="round", zorder=2)
+            ax.scatter([0, 1], [r[c1], r[c2]], s=38, color=col(r.lean), edgecolor="white", linewidth=1.2, zorder=3)
+        ys = ex[c1].values; order = np.argsort(ys); pos = ys.copy(); span = ex[[c1, c2]].values.max() - ex[[c1, c2]].values.min(); gap = span * 0.055
+        for k in range(1, len(order)):
+            i, j = order[k - 1], order[k]
+            if pos[j] - pos[i] < gap: pos[j] = pos[i] + gap
+        for (sid, r), y in zip(ex.iterrows(), pos):
+            ax.text(-0.06, y, SHORT.get(r.show, r.show), ha="right", va="center", fontsize=8.5, color=INK)
+        ax.set_xticks([0, 1]); ax.set_xticklabels(["2019-21", "2024-26"]); ax.set_ylabel(ylab, fontsize=8.5, color=MUTE)
+        ax.grid(axis="y", color=GRID, lw=0.6); ax.set_axisbelow(True)
+        fig.savefig(ROOT / f"figures/pairwise_anchoring_{name}.png", dpi=200, bbox_inches="tight"); plt.close(fig)
+    fig, ax = plt.subplots(figsize=(5.2, 5.0))
+    ax.axhline(0, color=GRID, lw=1); ax.axvline(0, color=GRID, lw=1)
+    lim = max(d.dz_nom.abs().max(), d.dn.abs().max()) * 1.08
+    ax.plot([-lim, lim], [-lim, lim], color=GRID, lw=1, ls=(0, (2, 3)), zorder=0)
+    ax.plot([-lim, lim], [-lim + d.dn.mean(), lim + d.dn.mean()], color=MUTE, lw=1, zorder=1)
+    ax.text(-lim * 0.95, -lim * 0.95 + d.dn.mean() + 0.05, f"45° line + the field's move (+{d.dn.mean():.2f})", ha="left", va="bottom", fontsize=8, color=MUTE, rotation=41)
+    for lean, c, lab in [("L", BLUE, "liberal shows"), ("R", RED, "conservative shows")]:
+        s = d[d.lean == lean]; ax.scatter(s.dz_nom, s.dn, s=30, color=c, alpha=0.85, edgecolor="white", linewidth=0.8, label=lab, zorder=3)
+    s = d[~d.lean.isin(["L", "R"])]; ax.scatter(s.dz_nom, s.dn, s=30, color=MUTE, alpha=0.7, edgecolor="white", linewidth=0.8, label="no lean label", zorder=3)
+    for sid, dx, dy in [("1192761536", -6, 8), ("1535384390", 6, 2), ("1195206601", 6, -9), ("1289062927", -6, -9)]:
+        r = d.loc[sid]; ax.annotate(SHORT.get(r.show, r.show), (r.dz_nom, r.dn), xytext=(dx, dy), textcoords="offset points", fontsize=8, color=INK,
+                                    ha="right" if dx < 0 else "left", arrowprops={"arrowstyle": "-", "color": MUTE, "lw": 0.6})
+    ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim)
+    ax.set_xlabel("change without the ruler (in NOMINATE units)", fontsize=8.5, color=MUTE); ax.set_ylabel("change with the ruler (NOMINATE units)", fontsize=8.5, color=MUTE)
+    ax.legend(frameon=False, fontsize=8, loc="lower right"); ax.grid(color=GRID, lw=0.6); ax.set_axisbelow(True)
+    fig.savefig(ROOT / "figures/pairwise_anchoring_scatter.png", dpi=200, bbox_inches="tight"); plt.close(fig)
+
+
 def note(d, ref):
     ex = d.loc[EXAMPLES]
     f = lambda x, n=2: f"{x:+.{n}f}"
@@ -145,4 +192,4 @@ def note(d, ref):
 
 
 if __name__ == "__main__":
-    d, ref = load(); figure(d, ref); note(d, ref)
+    d, ref = load(); figure(d, ref); panels(d, ref); note(d, ref)
