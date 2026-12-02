@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "step4_ideology"))
 import pairwise_scale as ps  # noqa: E402
 import pairwise_variants as pv  # noqa: E402
+import pairwise_issue as pi  # noqa: E402
 
 OUT = ROOT / "results/pairwise_methods_memo.pdf"
 
@@ -55,6 +56,13 @@ def table(rows, widths=None, header=True):
     return t
 
 
+def img(name, w):
+    from reportlab.lib.utils import ImageReader
+    from reportlab.platypus import Image
+    p = ROOT / "figures" / name; iw, ih = ImageReader(str(p)).getSize()
+    return Image(str(p), width=w, height=w * ih / iw)
+
+
 def code(s):
     import textwrap
     lines = []
@@ -65,7 +73,7 @@ def code(s):
 
 story = []
 story += [P("Scaling the ideology of political podcasts by pairwise comparison", TITLE),
-          P("Methods memo for the Talking at the Audience project. Danielle Yang, 30 November 2026. "
+          P("Methods memo for the Talking at the Audience project, version 2. Danielle Yang, 2 December 2026 (v1 30 November). "
             "Code in step4_ideology/ of the project repository; reports in results/pairwise_*.md.", SUB)]
 
 # ------------------------------------------------------------------ summary
@@ -81,10 +89,17 @@ story += [P("Summary", H1),
             "One fixed set of 2019-2021 Senate passages serves as the ruler for every period, so a change between periods is a change against "
             "a constant reference."),
           P("On the sandbox slice of the corpus (219 shows, about 25,000 episodes) the measure has reliability about 0.9, correlates "
-            "0.78-0.83 with the existing direction score, 0.55 with hosts' DIME campaign-finance scores, recovers senators' NOMINATE scores at "
-            "Spearman 0.80, is monotone in the hand labels, is stable across prompt wordings and a larger judge model (0.86-0.93), and agrees with "
+            "0.80-0.83 with the existing direction score, 0.56-0.59 with hosts' DIME campaign-finance scores, recovers senators' NOMINATE scores at "
+            "Spearman 0.80-0.81, is monotone in the hand labels, is stable across prompt wordings and a larger judge model (0.86-0.93), and agrees with "
             "a human judge (me, 200 pairs, two passes) as often as the human agrees with herself (0.88 on pairs both decided). Total API cost so far "
-            "is about twenty dollars."),
+            "is about thirty dollars."),
+          P("<b>New in version 2.</b> (i) A horse race against the Much score on external criteria: the rubric predicts listener partisanship better "
+            "(R2 .46 vs .27), largely because it scores neutral newscasts as 'moderate' while a position measure places whatever they quote; the direction score "
+            "therefore stays for the audience analyses and the pairwise scale is a complement, not a replacement. (ii) A with/without-anchor comparison: the ruler does "
+            "not reorder shows within a period (0.95) but is what makes change over time interpretable; without it the field's rightward move is charged to every "
+            "stationary show as a leftward move (Pod Save America is the clean case). (iii) Davidson's tie model with an order-effect term reproduces the positions exactly "
+            "and estimates the position bias (first-listed wins 59% at equal positions) instead of cancelling it by design. (iv) A within-issue design, pairing only passages "
+            "on the same Comparative Agendas Project topic, improves every validity number at the same cost and becomes the default."),
           P("Two findings about the measure itself matter for the paper. First, speech is a weak within-party signal: the scale orders Democrats "
             "from Republicans cleanly but orders senators within a party poorly (0.17-0.39), so the measure is a strong ordinal scale with a known "
             "reference, not an interval scale within a party. Second, a passage-based measure captures the positions voiced on a show, including guests "
@@ -234,6 +249,57 @@ story += [P("4.5 Human check", H2),
                     "Eleven stable disagreements (coder consistent, model opposite in both orderings) are same-side pairs with thin or unrelated content, e.g. Iran hawkishness vs Christian revival, an AM-radio bill vs restraint about missile parades. No other judge variant reverses them.",
                     "A scoring bug in my first pass (the model's verdict stored in the wrong frame for 16 pairs) was found by reading the disagreements and fixed; the figures above are corrected. An independent second coder is still wanted."])]
 
+# ------------------------------------------------------------------ v2 additions
+story += [P("4.6 Horse race against the Much score", H2),
+          P("Four contenders on the same shows: the production direction score (rubric mean over all corpus passages), the rubric mean over exactly the 30 passages the pairwise "
+            "pilot used, the pairwise whole-show position, and the host-only position. Criteria: hosts' DIME CFscore, Brookings labels, and the 1,284 Kettering listeners matched to "
+            "64 shows (party id on a 5-point scale; Republican-minus-Democratic favourability). Listener-level models are OLS with show-clustered SEs."),
+          table([["criterion, 2024-26", "Much rubric", "pairwise whole-show", "pairwise host-only"],
+                 ["DIME CFscore, Spearman (n 112 / 103)", "0.54", "0.46", "0.58"],
+                 ["Brookings label, Spearman (n 26 / 25)", "0.70", "0.65", "0.72"],
+                 ["listener party id, R2 (508 listeners, 53 shows)", "0.46", "0.27", "0.10"],
+                 ["listener party id, show-level Spearman (25 shows)", "0.75", "0.72", "-"],
+                 ["joint model: pairwise coefficient | Much coefficient (t)", "-", "0.4 | 13.1", "-0.7 | 13.7"]], widths=[2.9 * inch, 1.1 * inch, 1.3 * inch, 1.3 * inch]),
+          Spacer(1, 6),
+          *bullets(["The rubric wins on every criterion, decisively on listener partisanship; in the joint model the pairwise position adds nothing.",
+                    "Most of the listener-level gap is one show. NBC Nightly News carries 72 of the 508 listeners with a Democratic audience; the rubric scores it near neutral because most passages are 'moderate', "
+                    "while whole-show pairwise places it wherever the administration it quotes sits (+0.84 in 2024-26, -1.36 in 2019-21). Dropping it, the 2019-21 gap nearly closes (R2 .61 vs .57).",
+                    "Reading: for sorting audiences by party, scoring neutral-toned content as 'moderate' is a feature. A position measure assigns voiced content a position whether or not the programme endorses it. "
+                    "The pairwise scale's advantages are the reference, the standard errors and comparability over time, not predictive validity against audiences. The two correlate 0.8 and should be reported together."]),
+          P("4.7 Does the ruler matter? Same shows with and without the anchor", H2),
+          P("Same 99 shows scored in both periods, same show-show verdicts; the only difference is whether the Senate passages enter. Within a period the ruler does not reorder shows "
+            "(rank correlation 0.95). Across periods it changes the story: without a reference each period is standardised over its own shows, so the average show cannot move by construction, "
+            "and a show that stood still while the field moved right reads as having moved left. With the fixed 2019-21 ruler the field moved +0.15 NOMINATE units (about 18% of the distance between "
+            "the median Democratic and Republican senators); the two scalings agree on the sign of a show's change only 71% of the time; 16 shows 'move left' unanchored and move right anchored."),
+          img("pairwise_anchoring_matters.png", 6.7 * inch),
+          P("Left: positions in SD of that period's shows. Middle: same verdicts in NOMINATE units against the fixed ruler, with senator reference lines. Right: each show's change under the two scalings; "
+            "the cloud sits on the 45-degree line shifted by the field's move. Pod Save America: -0.89 to -1.55 unanchored and -0.80 to -1.33 under the rubric, but -0.38 to -0.33 against the Senate (t 0.3). "
+            "Ruthless: unchanged unanchored and under the rubric, but +0.64 to +1.03 against the Senate (t 2.2), from the median Republican senator to beyond the most conservative one.", SM),
+          P("4.8 Measurement model: Davidson ties and an order effect", H2),
+          P("The pilot counts a tie as half a win and relies on asking each pair in both orders to cancel position bias. Refitting the ruler verdicts with Davidson's tie model plus an Agresti "
+            "order-effect term (maximum likelihood, observed-information SEs): the first-listed passage wins 59% of the time at equal positions (g = +0.35 / +0.30 by period); the tie parameter "
+            "matches the observed 4.5% rate; positions are identical to the MM fit (Spearman 1.00 for shows and senators); SEs match the bootstrap (0.23 vs 0.22). Nothing substantive changes, "
+            "but the bias is now estimated rather than assumed away. A hierarchical passage-level model shows that within-show dispersion is not estimable with this design (2-4 comparisons per passage); "
+            "measuring one-sidedness from this instrument needs repeated comparisons of each show's passages against the ruler."),
+          P("4.9 Within-issue design", H2),
+          P("Following Lauderdale and Herzog's debate-level scaling of legislative speech, every usable passage (8,136, podcasts and senators) was coded to a Comparative Agendas Project major topic "
+            "(21 categories, with Government Operations split into elections, scandals and other after CAP subtopics 2012 and 2010), and the fixed-ruler design was rerun with one change: every matchup "
+            "pairs two passages on the same topic. Cost about $3.60 including coding."),
+          table([["", "cross-topic pairs (ruler run)", "same-topic pairs"],
+                 ["vs direction score, Spearman (P1 / P2)", "0.77 / 0.79", "0.81 / 0.80"],
+                 ["vs hosts' DIME", "0.55 / 0.48", "0.56 / 0.59"],
+                 ["senators vs NOMINATE, overall", "0.79 / 0.79", "0.80 / 0.81"],
+                 ["within party, D / R", "0.17 to 0.39", "0.39, 0.57 / 0.31, 0.28"],
+                 ["order consistency", "66.6%", "69.0%"],
+                 ["tie rate", "4.4%", "8.8%"],
+                 ["cross-period shift, NOMINATE units", "+0.149 (65 right / 34 left)", "+0.152 (67 / 32)"],
+                 ["agreement with cross-topic positions", "-", "0.84 / 0.85"]], widths=[2.6 * inch, 2.0 * inch, 2.0 * inch]),
+          Spacer(1, 6),
+          *bullets(["Same-topic pairs are better-defined questions: validity rises on every criterion, the judge is more consistent, and it abstains more often, which is the right behaviour when two passages on one issue sit on the same side.",
+                    "Some topics are not left-right questions. Immigration (0.83 consistency), macroeconomics (0.78), crime and international affairs (0.72-0.77) order cleanly; government operations (0.57), elections and campaigns (0.62) and health (0.62) do not, and they are a fifth of the passages. They can be dropped or down-weighted on principle.",
+                    "Shows are not single points: the SD of a show's topic-specific offsets is 0.40-0.44 against a position SD of 0.74-0.80, so about a third of where a show sits is topic-specific. The common position still correlates 0.97-0.98 with the pooled fit.",
+                    "The rightward shift replicates (+0.152), so it is not an artefact of pairing across topics."])]
+
 # ------------------------------------------------------------------ limitations
 story += [P("5. Limitations", H1),
           *bullets(["<b>Within-party resolution is weak.</b> Speech separates the parties well and orders senators within a party poorly. Claims about distances between two shows on the same side should be made cautiously and with the standard errors.",
@@ -242,16 +308,19 @@ story += [P("5. Limitations", H1),
                     "<b>Single-axis ambiguity.</b> Libertarian, anti-war and populist-right shows are not well ordered on one axis; their positions move under prompt variants and are where humans and the model disagree.",
                     "<b>External text.</b> The anchors are Senate speech, outside the podcast corpus. The paper's within-corpus analyses do not need them; they matter for the NOMINATE units and the cross-period claim.",
                     "<b>One judge model, one vendor.</b> Robust across OpenAI models and prompts; not yet checked against another vendor.",
+                    "<b>Not a predictor of audiences.</b> The rubric's direction score predicts listener partisanship better; this scale is for units, reference and change over time.",
                     "<b>Sandbox only so far.</b> All numbers are from the k = 5 slice; the full-corpus run is next."])]
 
 # ------------------------------------------------------------------ decisions
 story += [P("6. Decisions and next steps", H1),
           *bullets(["<b>Construct:</b> positions voiced on the show. Main measure from whole-show speech so every show is scored; host-only position as a secondary column.",
-                    "<b>Reference:</b> fixed Senate ruler (2019-21 passages), positions reported in NOMINATE units with bootstrap SEs; a floor of 8 usable passages per show-period flagged in the table.",
+                    "<b>Design:</b> within-issue pairing (CAP topics) with the fixed Senate ruler, Davidson tie model with order effect; government-operations, elections and health domains flagged or down-weighted; positions in NOMINATE units with SEs; a floor of 8 usable passages per show-period.",
+                    "<b>Division of labour with the rubric:</b> the direction score stays for the audience analyses; the pairwise scale carries the reference, the standard errors and the over-time claims; both reported, with their 0.8 correlation.",
                     "<b>Judge:</b> gpt-5.4-mini with the pilot prompt. The larger model buys little.",
-                    "<b>Full-corpus run:</b> two periods (about 440 show-periods, under $10) or yearly positions for all 219 shows 2018-2026 (about 1,700 show-years, about $30). Decision pending.",
-                    "<b>Validation still to add:</b> an independent second coder on the same 200 pairs; a horse race against the Much score on external criteria (DIME, Brookings, listener party and ideology from the Kettering and Pew matches), which needs no new API calls.",
-                    "<b>For the paper:</b> describe the measure as a strong ordinal scale with a known reference; report the within-party limit from the senator result; report the +0.12 shift only if it survives the full corpus."])]
+                    "<b>Full-corpus run:</b> yearly positions for all 219 shows 2018-2026 on the within-issue design (about 1,700 show-years, roughly $30-40 with topic coding), after the re-transcription chain finishes (about 4 December) so the host-only column comes from the same pass.",
+                    "<b>Validation still to add:</b> an independent second coder on the same 200 pairs; a second ruler (House speech, candidate debates or platforms) to test bridging; a cross-vendor judge once a key is available.",
+                    "<b>Papers:</b> a methods paper (pairwise + fixed ruler + within-issue design, with the validation package and the with/without-anchor figure as the motivating case) and the substantive paper, which keeps the direction score for audiences and uses the anchored scale for units and change over time.",
+                    "<b>For the paper:</b> describe the measure as a strong ordinal scale with a known reference; report the within-party limit from the senator result; report the +0.15 shift only if it survives the full corpus and a survivorship check."])]
 
 # ------------------------------------------------------------------ appendix A prompts
 story += [PageBreak(), P("Appendix A. Prompts, verbatim", H1),
@@ -266,7 +335,10 @@ story += [PageBreak(), P("Appendix A. Prompts, verbatim", H1),
           P("A.3 Variant prompts (robustness section)", H2),
           P("LEFT-asking: the comparison template with 'further to the RIGHT (more conservative)' replaced by 'further to the LEFT (more liberal)'; answers A and B are swapped before fitting.", SM),
           P("Terse:", SM), code(pv.PROMPT_TERSE), P("Raw passages (no extraction; {a} and {b} are the transcript passages):", SM), code(pv.PROMPT_RAW),
-          P("A.4 Human judging page", H2),
+          P("A.4 Topic coding (within-issue design)", H2), code(pi.SYSTEM_CODE), code(pi.PROMPT_CODE),
+          P("{positions} is the passage's extracted position list; {topics} is the CAP list below (code: description). Output: primary and optional secondary code.", SM),
+          code("\n".join(f"{k}: {v}" for k, v in pi.CAP.items())),
+          P("A.5 Human judging page", H2),
           P("Shown to the coder with each pair: 'Both recorded {period}. Based only on the policy positions each speaker personally takes or endorses, whose positions are further to the RIGHT (more conservative)?' with the two extracted position lists as Speaker A and Speaker B, buttons 'A is further right', 'B is further right', 'Tie / can't tell', an optional note, and the transcript under 'show the passage'.", SM)]
 
 # ------------------------------------------------------------------ appendix B files
@@ -276,17 +348,21 @@ story += [P("Appendix B. Files and runs", H1),
                  ["Senate anchors builder", "step4_ideology/senate_anchors.py -> data/output/pairwise/anchors.csv"],
                  ["robustness variants", "step4_ideology/pairwise_variants.py; results/pairwise_variants.md; results/pairwise/positions_variants.csv"],
                  ["human check", "step4_ideology/human_pairs/ (build_pairs.py, serve.py, index.html, score.py); results/pairwise_human_check.md"],
+                 ["horse race vs the Much score", "step4_ideology/horserace_much.py; results/pairwise_horserace.md"],
+                 ["with/without anchor comparison", "step4_ideology/anchoring_matters.py, anchoring_memo.py; results/pairwise_anchoring_matters.md/.pdf; figures/pairwise_anchoring_*.png"],
+                 ["measurement models", "step4_ideology/bt_models.py; results/pairwise_bt_models.md; results/pairwise/positions_davidson.csv"],
+                 ["within-issue design", "step4_ideology/pairwise_issue.py, run_pairwise_issue.sh; results/pairwise_issue.md; results/pairwise/positions_issue.csv; data/output/pairwise/issue/"],
                  ["reports", "results/pairwise_pilot.md, pairwise_anchored.md, pairwise_ruler.md, pairwise_ruler_host.md"],
                  ["positions", "results/pairwise/positions_{pilot,anchored,ruler,ruler_host}.csv (show_id, theta, se, z, nominate_scale, period)"],
                  ["raw LLM outputs (not in git)", "data/output/pairwise/{breakdowns.jsonl, comparisons*.jsonl, host/, variants/, human/}"],
                  ["external sources", "Voteview HSall_members.csv; govinfo CREC MODS + granule HTML, cached under data/external/crec/"],
-                 ["cost", "pilot $2.66; anchors +$2.90; ruler +$0.90; host-only +$3.80; variants +$9.40; total about $20"]],
+                 ["cost", "pilot $2.66; anchors +$2.90; ruler +$0.90; host-only +$3.80; variants +$9.40; within-issue +$3.60; total about $24"]],
                 widths=[2.6 * inch, 4.0 * inch])]
 
 
 def footer(canvas, doc):
     canvas.saveState(); canvas.setFont("Helvetica", 8); canvas.setFillColor(colors.HexColor("#666666"))
-    canvas.drawRightString(letter[0] - 0.9 * inch, 0.6 * inch, f"Pairwise ideology scale: methods memo, 30 Nov 2026. Page {doc.page}")
+    canvas.drawRightString(letter[0] - 0.9 * inch, 0.6 * inch, f"Pairwise ideology scale: methods memo v2, 2 Dec 2026. Page {doc.page}")
     canvas.restoreState()
 
 
