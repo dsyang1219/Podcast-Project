@@ -120,7 +120,7 @@ def ask(cl, model, prompt, tries=5):
         pace()
         try:
             r = cl.chat.completions.create(model=model, messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
-                                           response_format=jschema(), max_completion_tokens=400)
+                                           response_format=jschema(), max_completion_tokens=1500)
             u = r.usage
             with _lock:
                 _usage["in"] += u.prompt_tokens or 0; _usage["out"] += u.completion_tokens or 0
@@ -152,8 +152,11 @@ def cmd_label(args):
                 with _lock: f.write(json.dumps(res) + "\n"); f.flush()
             n += 1
             if n % 200 == 0: print(f"  {n}/{len(todo)}  {n / (time.monotonic() - t0) * 60:.0f}/min  tokens in {_usage['in']:,}", flush=True)
-    pin, pout = PRICE.get(args.model, (0, 0)); cost = (_usage["in"] * pin + _usage["out"] * pout) / 1e6
-    json.dump({"model": args.model, "tag": args.tag, "n": n, "tokens_in": _usage["in"], "tokens_out": _usage["out"], "cost_approx": cost}, open(OUT / f"usage_{args.tag}.json", "w"))
+    pin, pout = PRICE.get(args.model, (0, 0))
+    up = OUT / f"usage_{args.tag}.json"; prev = json.load(open(up)) if up.exists() else {"n": 0, "tokens_in": 0, "tokens_out": 0}
+    tin, tout, nn = prev["tokens_in"] + _usage["in"], prev["tokens_out"] + _usage["out"], prev["n"] + n      # accumulate across resumed runs
+    cost = (tin * pin + tout * pout) / 1e6
+    json.dump({"model": args.model, "tag": args.tag, "n": nn, "tokens_in": tin, "tokens_out": tout, "cost_approx": cost}, open(up, "w"))
     print(f"{args.tag} done: {n} labelled, tokens in {_usage['in']:,} out {_usage['out']:,}, approx ${cost:.2f}", flush=True)
 
 
@@ -282,10 +285,10 @@ def cmd_report(args):
         if tag not in labs: continue
         jj = s.set_index("chunk_id").join(labs[tag][["strength"] + COMPONENTS], how="inner")
         g = jj.groupby("collection_id").agg(strength=("strength", "mean"), n=("strength", "size"), **{c: (c, "mean") for c in COMPONENTS}); g = g[g.n >= 4]
-        g["inten"] = g.index.map(so.inten); g["outrage"] = g.index.map(so.outrage_z); g["abs_side"] = g.index.map(so.side).abs(); g["mfte"] = g.index.map(so.mfte_z)
+        g["inten"] = g.index.map(so.inten); g["outrage"] = g.index.map(so.outrage_z); g["abs_side"] = pd.Series(g.index.map(so.side), index=g.index).abs(); g["mfte"] = g.index.map(so.mfte_z)
         try:
             pos = pd.read_csv(ROOT / "results/pairwise/positions_issue.csv", dtype={"show_id": str}); pos = pos[(pos.period == "P2") & ~pos.show_id.str.startswith("SEN:")].set_index("show_id").z
-            g["abs_pos"] = g.index.map(pos).abs()
+            g["abs_pos"] = pd.Series(g.index.map(pos), index=g.index).abs()
         except FileNotFoundError:
             g["abs_pos"] = np.nan
         def r(a, b):
