@@ -75,7 +75,7 @@ D. derogation (0-2). Out-party animosity / affective polarization (Iyengar, Sood
 
 E. certainty (0-1). Absence of integrative complexity (Suedfeld, Tetlock & Streufert 1992): 1 if the speaker expresses no hedging, uncertainty or trade-offs and states political judgements as absolutes; 0 otherwise.
 
-Passage from a US political podcast ({date}):
+{genre} ({date}):
 
 {text}
 
@@ -133,7 +133,7 @@ def ask(cl, model, prompt, tries=5):
 
 
 def cmd_label(args):
-    s = pd.read_csv(OUT / "sample.csv", dtype=str)
+    s = pd.read_csv(OUT / (args.sample or "sample.csv"), dtype=str)
     if args.n: s = s.head(args.n)
     out = OUT / f"labels_{args.tag}.jsonl"
     done = {json.loads(l)["chunk_id"] for l in open(out)} if out.exists() else set()
@@ -143,7 +143,7 @@ def cmd_label(args):
     load_env(); from openai import OpenAI; cl = OpenAI()
     f = open(out, "a"); n = 0; t0 = time.monotonic()
     def one(r):
-        return r.chunk_id, ask(cl, args.model, PROMPT.format(date=str(r.pub_date)[:10], text=r.text))
+        return r.chunk_id, ask(cl, args.model, PROMPT.format(genre=args.genre, date=str(r.pub_date)[:10], text=r.text))
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
         for fu in as_completed([ex.submit(one, r) for r in todo.itertuples()]):
             cid, res = fu.result()
@@ -180,6 +180,56 @@ def cmd_embed(args):
     df.to_json(OUT / "labels_embed.jsonl", orient="records", lines=True)
     json.dump({"model": "text-embedding-3-small", "tag": "embed", "n": len(s), "tokens_in": _usage["in"], "tokens_out": 0, "cost_approx": _usage["in"] * 0.02 / 1e6}, open(OUT / "usage_embed.json", "w"))
     print(f"embed done: {len(s)} passages, {_usage['in']:,} tokens")
+
+
+BALLARD = ROOT / "data/external/ballard2023"
+
+
+def cmd_external_sample(args):
+    """Ballard et al. (2023) hand-coded congressional tweets (replication data, Harvard Dataverse doi:10.7910/DVN/2ET6VL):
+    a balanced sample of polarizing (1) and non-polarizing (0) tweets, as an external human-coded standard."""
+    a = pd.read_csv(BALLARD / "combined_training_ab.csv", encoding="latin1")[["text", "uncivil_final", "coder", "screen_name", "date"]]
+    n = pd.read_csv(BALLARD / "training_final.csv", encoding="latin1")[["text", "uncivil_final", "original", "screen_name", "date"]].rename(columns={"original": "coder"})
+    d = pd.concat([a, n]).dropna(subset=["text", "uncivil_final"]).drop_duplicates("text")
+    d = d[d.uncivil_final.isin([0, 1])].copy(); d["label"] = d.uncivil_final.astype(int)
+    d["text"] = d.text.astype(str).str.replace(r"https?://\S+", "", regex=True).str.replace(r"^RT @\w+: ", "", regex=True).str.strip()
+    d = d[d.text.str.split().str.len() >= 6]
+    rng = np.random.default_rng(SEED)
+    pos = d[d.label == 1]; neg = d[d.label == 0].sample(len(pos), random_state=SEED)
+    s = pd.concat([pos, neg]).sample(frac=1, random_state=SEED).reset_index(drop=True)
+    s["chunk_id"] = [f"bal_{i:04d}" for i in range(len(s))]; s["pub_date"] = s.date.fillna("").astype(str).str[:10]
+    s[["chunk_id", "label", "coder", "screen_name", "pub_date", "text"]].to_csv(OUT / "sample_ballard.csv", index=False)
+    print(f"ballard sample: {len(s)} tweets ({len(pos)} polarizing, {len(neg)} not), {s.screen_name.nunique()} accounts; median words {s.text.str.split().str.len().median():.0f}")
+
+
+def cmd_external_report(args):
+    from scipy.stats import spearmanr
+    from sklearn.metrics import roc_auc_score
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import cross_val_predict
+    s = pd.read_csv(OUT / "sample_ballard.csv", dtype={"label": int}).set_index("chunk_id")
+    lines = ["# External check: the codebook against Ballard et al.'s hand-coded polarizing tweets", "",
+             f"Ballard, DeTamble, Dorsey, Heseltine & Johnson (2023) hand-coded congressional tweets for polarizing rhetoric (binary; replication data, Harvard Dataverse doi:10.7910/DVN/2ET6VL; "
+             "two coders, agreement 0.85 and Cohen's kappa 0.32 on the 257 double-coded tweets, 0.92 agreement on the second coding pass). "
+             f"We ran our codebook unchanged except for the genre line ('Tweet by a member of Congress') on a balanced sample of {len(s):,} unique tweets ({int(s.label.sum())} polarizing). "
+             "The question: do our markers, defined from the literature without reference to their data, reproduce their human label?", ""]
+    for p in sorted(OUT.glob("labels_ballard_*.jsonl")):
+        L = pd.DataFrame([json.loads(l) for l in open(p)]).drop_duplicates("chunk_id").set_index("chunk_id")
+        j = s.join(L, how="inner"); tag = p.stem[len("labels_ballard_"):]
+        if len(j) < 50: continue
+        lines += [f"## {tag} ({L.model.iloc[0]}), n {len(j)}", "", "| marker | AUC vs human label | mean when polarizing | mean when not | Spearman |", "|---|---|---|---|---|"]
+        for c in COMPONENTS + ["strength"]:
+            lines.append(f"| {c} | {roc_auc_score(j.label, j[c]):.3f} | {j[j.label == 1][c].mean():.2f} | {j[j.label == 0][c].mean():.2f} | {spearmanr(j.label, j[c]).statistic:.2f} |")
+        X = j[COMPONENTS].values; y = j.label.values
+        pr = cross_val_predict(LogisticRegression(max_iter=1000), X, y, cv=5, method="predict_proba")[:, 1]
+        lr = LogisticRegression(max_iter=1000).fit(X, y)
+        lines += ["", f"- All five markers in a logistic regression (5-fold cross-validated): AUC {roc_auc_score(y, pr):.3f}; accuracy at 0.5 {((pr > .5) == y).mean():.3f} (chance 0.5). "
+                  "Coefficients: " + ", ".join(f"{c} {b:+.2f}" for c, b in zip(COMPONENTS, lr.coef_[0])) + ".",
+                  f"- Simple rule 'derogation >= 1 or team == 2': accuracy {(((j.derogation >= 1) | (j.team == 2)).astype(int) == j.label).mean():.3f}; "
+                  f"'derogation >= 1' alone: accuracy {((j.derogation >= 1).astype(int) == j.label).mean():.3f}, agreement with their coders' own double-coded agreement of 0.85 is the ceiling to read this against.", ""]
+    lines += ["Reading: Ballard et al. define polarizing rhetoric as language aligning the speaker with an in-group against an out-group, 'the language of affective polarization'. "
+              "If our team and derogation markers carry the prediction and one_sided / certainty add little, the codebook's decomposition matches their construct; if the AUC is near their inter-coder ceiling, the LLM applies it about as consistently as their coders did.", ""]
+    (ROOT / "results/partisan_strength_external.md").write_text("\n".join(lines)); print("\n".join(lines))
 
 
 def wkappa(a, b, kmax):
@@ -288,6 +338,7 @@ if __name__ == "__main__":
     sub.add_parser("sample")
     l = sub.add_parser("label"); l.add_argument("--model", required=True); l.add_argument("--tag", required=True); l.add_argument("--n", type=int, default=0)
     l.add_argument("--workers", type=int, default=8); l.add_argument("--tpm", type=float, default=600_000); l.add_argument("--tokens-per-call", type=float, default=700)
-    sub.add_parser("embed"); sub.add_parser("report")
+    l.add_argument("--sample", default=""); l.add_argument("--genre", default="Passage from a US political podcast")
+    sub.add_parser("embed"); sub.add_parser("report"); sub.add_parser("external_sample"); sub.add_parser("external_report")
     args = ap.parse_args()
-    {"sample": cmd_sample, "label": cmd_label, "embed": cmd_embed, "report": cmd_report}[args.cmd](args)
+    {"sample": cmd_sample, "label": cmd_label, "embed": cmd_embed, "report": cmd_report, "external_sample": cmd_external_sample, "external_report": cmd_external_report}[args.cmd](args)
