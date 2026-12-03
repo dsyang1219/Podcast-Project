@@ -249,6 +249,77 @@ def fig_construct(m, nb, dmed, rmed, year=2026):
     return q
 
 
+# ---------------------------------------------------------------- Part 2: partisan strength
+PS = ROOT / "data/output/partisan_strength"
+MARKERS = ["strength", "inferable", "one_sided", "team", "derogation", "certainty"]
+MLAB = {"strength": "strength (sum, 0-7)", "inferable": "A. inferable (predictability)", "one_sided": "B. one-sided (slant)", "team": "C. team (in/out-group)", "derogation": "D. derogation (animosity)", "certainty": "E. certainty"}
+# weighted kappa against the gpt-5.5 benchmark, from results/partisan_strength.md
+WK = {"gpt-5.4 (300 passages)": [0.82, 0.66, 0.68, 0.68, 0.77, 0.47], "gpt-5.4-mini": [0.78, 0.59, 0.52, 0.60, 0.74, 0.34], "gpt-5.4-nano": [0.69, 0.39, 0.52, 0.41, 0.66, 0.23], "embeddings + ridge": [0.50, 0.37, 0.31, 0.46, 0.47, 0.27]}
+WK_COST = {"gpt-5.4 (300 passages)": "$2.78", "gpt-5.4-mini": "$0.29", "gpt-5.4-nano": "$0.06", "embeddings + ridge": "$0.00"}
+# AUC vs Ballard et al. human label, from results/partisan_strength_external.md
+AUC = {"gpt-5.5 (n 393)": [0.683, 0.561, 0.524, 0.536, 0.742, 0.530], "gpt-5.4-mini (n 1,184)": [0.693, 0.565, 0.616, 0.576, 0.751, 0.541]}
+
+
+def load_ps():
+    sm = pd.read_csv(PS / "sample.csv", dtype={"collection_id": str})
+    fr = pd.DataFrame([json.loads(l) for l in open(PS / "labels_frontier.jsonl")]).drop_duplicates("chunk_id").set_index("chunk_id")
+    mi = pd.DataFrame([json.loads(l) for l in open(PS / "labels_mini.jsonl")]).drop_duplicates("chunk_id").set_index("chunk_id")
+    return sm, fr, mi
+
+
+def fig_ps_benchmark(sm, fr):
+    d = sm.set_index("chunk_id").join(fr[["strength"]], how="inner")
+    fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.7))
+    ax = axes[0]; c = d.strength.value_counts().reindex(range(8), fill_value=0)
+    ax.bar(c.index, c.values, color=BLUE, width=0.72, edgecolor="white"); ax.set_xticks(range(8)); ax.set_xlabel("partisan strength (0-7), gpt-5.5 benchmark"); ax.set_ylabel("passages"); ax.grid(axis="x", visible=False)
+    ax.set_title(f"1,000 passages: mean {d.strength.mean():.2f}, sd {d.strength.std():.2f}", loc="left", fontsize=9, color=INK)
+    ax = axes[1]; g = d.groupby("abs7").strength.agg(["mean", "sem", "size"])
+    ax.bar(g.index, g["mean"], color=ORANGE, width=0.62, edgecolor="white"); ax.errorbar(g.index, g["mean"], yerr=1.96 * g["sem"], fmt="none", ecolor=INK, elinewidth=0.8, capsize=2)
+    for x, r in g.iterrows(): ax.text(x, 0.12, f"n {int(r['size'])}", ha="center", fontsize=6.5, color="white")
+    ax.set_xticks(range(4)); ax.set_xticklabels(["0\nneutral", "1", "2", "3\nextreme"]); ax.set_xlabel("|7-point ideology label| of the existing rubric"); ax.set_ylabel("mean strength"); ax.grid(axis="x", visible=False)
+    ax.set_title(f"Related to extremity but not the same (rho {spearmanr(d.abs7, d.strength).statistic:.2f})", loc="left", fontsize=9, color=INK)
+    fig.subplots_adjust(wspace=0.3); fig.savefig(FIG / "full_ps_benchmark.png"); plt.close(fig)
+    return d
+
+
+def fig_ps_scalers():
+    fig, ax = plt.subplots(figsize=(6.6, 2.9)); y = np.arange(len(MARKERS))[::-1]
+    cols = [BLUE, ORANGE, AQUA, "#f2a600"]
+    for i, (k, v) in enumerate(WK.items()):
+        ax.scatter(v, y, s=38, color=cols[i], zorder=3, edgecolor="white", linewidth=0.6, label=f"{k}, {WK_COST[k]} per 1k")
+    for yy, mk in zip(y, MARKERS): ax.plot([min(WK[k][MARKERS.index(mk)] for k in WK), max(WK[k][MARKERS.index(mk)] for k in WK)], [yy, yy], color=LINE, lw=1.2, zorder=1)
+    ax.set_yticks(y); ax.set_yticklabels([MLAB[m] for m in MARKERS], fontsize=8); ax.set_xlim(0.15, 0.9); ax.set_xlabel("quadratic weighted kappa against the gpt-5.5 benchmark"); ax.grid(axis="y", visible=False)
+    ax.set_title("Cheaper models against the benchmark (cost per 1,000 passages)", loc="left", fontsize=9.5, color=INK)
+    h, l = ax.get_legend_handles_labels(); fig.legend(h, l, loc="lower center", ncol=2, fontsize=7, bbox_to_anchor=(0.5, -0.22))
+    fig.savefig(FIG / "full_ps_scalers.png"); plt.close(fig)
+
+
+def fig_ps_show(sm, mi, so):
+    d = sm.set_index("chunk_id").join(mi[["strength"]], how="inner")
+    g = d.groupby("collection_id").agg(strength=("strength", "mean"), n=("strength", "size"), show=("show_name", "first"), lean=("lean", "first")); g = g[g.n >= 4]
+    g["inten"] = g.index.map(so.inten); g["outrage"] = g.index.map(so.outrage_z); g["lean"] = g.lean.where(g.lean.isin(["L", "R"]), "U")
+    fig, axes = plt.subplots(1, 2, figsize=(6.8, 3.0), sharey=True)
+    for ax, col, lab in [(axes[0], "inten", "one-sidedness (existing rubric, z)"), (axes[1], "outrage", "outrage (Sobieraj & Berry, z)")]:
+        q = g.dropna(subset=[col])
+        for k in ["U", "L", "R"]:
+            qq = q[q.lean == k]; ax.scatter(qq[col], qq.strength, s=16, color=LC[k], alpha=0.8, edgecolor="white", linewidth=0.5, label=LN[k])
+        ax.set_xlabel(lab); ax.set_title(f"{len(q)} shows: rho {spearmanr(q[col], q.strength).statistic:.2f}", loc="left", fontsize=9, color=INK); ax.grid(axis="x", visible=False)
+    axes[0].set_ylabel("mean partisan strength (gpt-5.4-mini)"); axes[0].legend(fontsize=7, loc="upper left")
+    fig.savefig(FIG / "full_ps_show.png"); plt.close(fig)
+    return g
+
+
+def fig_ps_ballard():
+    fig, ax = plt.subplots(figsize=(6.6, 2.8)); x = np.arange(len(MARKERS)); w = 0.36
+    for i, (k, v) in enumerate(AUC.items()):
+        ax.bar(x + (i - 0.5) * w, v, width=w - 0.04, color=[BLUE, ORANGE][i], edgecolor="white", label=k)
+        for xx, vv in zip(x + (i - 0.5) * w, v): ax.text(xx, vv + 0.01, f"{vv:.2f}", ha="center", fontsize=6.5, color=INK)
+    ax.axhline(0.5, color=INK, lw=0.8, ls=":"); ax.text(len(MARKERS) - 0.5, 0.505, "chance", fontsize=6.5, ha="right", va="bottom", color=INK)
+    ax.set_xticks(x); ax.set_xticklabels([MLAB[m].replace(" (", "\n(") for m in MARKERS], fontsize=7); ax.set_ylim(0.4, 0.85); ax.set_ylabel("AUC vs human label"); ax.grid(axis="x", visible=False)
+    ax.legend(fontsize=7.5, loc="upper left"); ax.set_title("Which markers reproduce Ballard et al.'s hand-coded 'polarizing' label", loc="left", fontsize=9.5, color=INK)
+    fig.savefig(FIG / "full_ps_ballard.png"); plt.close(fig)
+
+
 # ---------------------------------------------------------------- PDF
 ss = getSampleStyleSheet()
 T = ParagraphStyle("t", parent=ss["Title"], fontSize=17, leading=21, alignment=0, spaceAfter=2)
@@ -331,8 +402,10 @@ def main():
     field = [W[y].mean() for y in YEARS]
     meidas = con.nominate_scale.get("The MeidasTouch Podcast", np.nan); revleft = con.nominate_scale.get("Rev Left Radio", np.nan)
 
-    story = [P("Where every political podcast stands, year by year", T),
-             P("Pairwise ideology scale on the full corpus, 2018-2026. Danielle Yang, 3 December 2026. Numbers: results/pairwise_full.md; positions: results/pairwise/positions_full.csv; code: step4_ideology/pairwise_full.py.", SUB),
+    sm, fr, mi = load_ps(); bench = fig_ps_benchmark(sm, fr); fig_ps_scalers(); gshow = fig_ps_show(sm, mi, so); fig_ps_ballard()
+    story = [P("Where every political podcast stands, and how one-sided it is", T),
+             P("Part 1: pairwise ideology scale on the full corpus, 2018-2026 (results/pairwise_full.md). Part 2: ideological one-sidedness, a literature-grounded partisan-strength codebook benchmarked and externally checked (results/partisan_strength.md, results/partisan_strength_external.md). Danielle Yang, 3 December 2026.", SUB),
+             P("Part 1. Position: where each show stands", H),
              callout(f"<b>What this is.</b> Every show in the corpus now has a yearly ideological position on the same scale as the United States Senate. "
                      f"A language model read {n_pass:,} political passages, wrote down the positions each one voices, and judged which of two passages on the same topic sits further right. "
                      f"Those judgments are combined with floor speeches by 91 senators whose roll-call scores are known, so a show's position is expressed in DW-NOMINATE units: "
@@ -396,7 +469,47 @@ def main():
              P("<b>Host-only positions.</b> The present construct is whole-show speech. Once the re-transcription with speaker labels finishes (about 4 December), a host-only column can be added from the speaker layer; the sandbox put host-only speech about 0.12 units to the right of whole-show speech on conservative shows."),
              P("<b>Second ruler and second judge.</b> For a methods paper the fixed 2019-21 Senate ruler should be checked against a second reference (House speech, or a later Congress) and a second model vendor. The sandbox checks so far: gpt-5.4 agrees .93, a human coder agrees at the coder's own retest ceiling (.88)."),
              P("<b>Survivorship.</b> The balanced panel and the continuing-show comparisons above are the honest designs for change over time. The 2018-2019 rows rest on 40 to 55 shows that were already large; conclusions about those years are about the established field."),
-             KeepTogether([P("Appendix. Main fit by year", H),
+             PageBreak(),
+             P("Part 2. One-sidedness: how hard a show takes a side", H),
+             callout("<b>What this is.</b> Position says where a show stands; it does not say how it talks. Two shows at the same point on the scale can differ in whether they present the other side at all, whether they talk about politics as us against them, and whether they treat opponents as wrong or as bad. "
+                     "That second dimension is what the ideology literature calls partisan strength or one-sidedness. We wrote a five-marker codebook from published measures, had a frontier model label 1,000 passages as a benchmark, found a model fifty times cheaper that reproduces it, and checked the codebook against an independent hand-coded dataset.", bar=ORANGE),
+             Spacer(1, 6),
+             tiles([("1,000", "benchmark passages, gpt-5.5"), (".83", "benchmark reliability<br/>(second frontier model)"), (".78", "gpt-5.4-mini vs benchmark<br/>at 1/50th the cost"), (".44", "kappa with Ballard's coders<br/>(coders with each other: .32)")]),
+             Spacer(1, 8),
+             P("The codebook, and where each marker comes from", H),
+             P("Strength is defined as talking as a committed member of one side, regardless of which side and regardless of how extreme the positions are. The judge rates five markers from the passage alone, with no information about the show. Strength is the sum of B to E (0-7); A is reported separately because the literature treats it as a different notion."),
+             grid([["marker", "what the judge scores", "scale", "source in the literature"],
+                   ["A. inferable", "how confidently an observer could tell the speaker's side from this passage alone", "0-2", "partisanship as predictability: Gentzkow, Shapiro & Taddy 2019; Peterson & Spirling 2018"],
+                   ["B. one-sided", "whether only one side's positions and frames are presented as valid; the other side absent, caricatured, or engaged", "0-2", "media slant: Groseclose & Milyo 2005; Gentzkow & Shapiro 2010; Levendusky 2013; integrative complexity: Suedfeld, Tetlock & Streufert 1992"],
+                   ["C. team", "in-group against out-group framing: 'we' and 'they', winning and losing for the side, loyalty cues", "0-2", "polarizing rhetoric: Ballard et al. 2023; expressive partisanship: Huddy, Mason & Aaroe 2015; Mason 2018"],
+                   ["D. derogation", "the other side characterised as bad rather than wrong: dishonest, corrupt, dangerous, an enemy", "0-2", "affective polarization: Iyengar, Sood & Lelkes 2012; Iyengar et al. 2019; negative partisanship: Abramowitz & Webster 2016; Pew 2017 'indignation'"],
+                   ["E. certainty", "no hedging, uncertainty or trade-offs; judgements stated as absolutes", "0-1", "integrative complexity: Suedfeld, Tetlock & Streufert 1992"]],
+                  [0.85 * inch, 2.45 * inch, 0.45 * inch, 2.95 * inch]),
+             P("Table 2. The five markers. The full prompt given to every model is Appendix A of results/partisan_strength.md. The benchmark-then-scale workflow follows Tornberg 2024, Ziems et al. 2024 and Gilardi, Alizadeh & Kubli 2023; the judge rates the passage alone because party cues bias LLM annotators (Kronert et al. 2025).", CAP),
+             KeepTogether([P("The benchmark", H),
+             P(f"A stratified sample of 1,000 sandbox passages (by side, period and the existing rubric's extremity; 176 shows) was labelled by gpt-5.5. Strength uses the whole range, and it is related to the existing rubric's extremity without being the same thing: passages the rubric calls neutral average {bench[bench.abs7 == 0].strength.mean():.1f}, extreme ones {bench[bench.abs7 == 3].strength.mean():.1f}, but there are strongly partisan passages at every level of extremity. A second frontier model (gpt-5.4) agrees with the benchmark at Spearman .83 and weighted kappa .82 on 300 passages, which sets the ceiling for the cheaper models."),
+             img("full_ps_benchmark.png", 6.6 * inch),
+             P("Figure 12. Left: the benchmark strength distribution. Right: mean strength by the existing 7-point rubric's distance from neutral, with 95% intervals.", CAP)]),
+             KeepTogether([P("Which cheaper model to use at scale", H),
+             img("full_ps_scalers.png", 6.4 * inch),
+             P("Figure 13. Agreement of each cheaper scaler with the benchmark, by marker (quadratic weighted kappa, Cohen 1968). gpt-5.4-mini reaches .78 on strength at $0.29 per thousand passages against the benchmark's $16.84; derogation is the most reproducible marker, certainty the least. Embeddings with a ridge model are not adequate. Scoring the whole corpus with mini costs about $45.", CAP)]),
+             KeepTogether([P("Does it agree with what the project already measures?", H),
+             P("Averaged over the shows in the benchmark sample, strength lines up with the existing one-sidedness score from the direction rubric and with the Sobieraj & Berry outrage score, two measures built in entirely different ways. It is only weakly related to a show's absolute position on the pairwise scale (rho .25), which is the point: how hard a show takes a side is not the same as how far from the centre it stands."),
+             img("full_ps_show.png", 6.6 * inch),
+             P(f"Figure 14. Show-level mean strength (gpt-5.4-mini labels, shows with at least 4 sampled passages) against the existing one-sidedness score and the outrage score.", CAP)]),
+             KeepTogether([P("External check: a published hand-coded dataset", H),
+             P("Ballard, DeTamble, Dorsey, Heseltine & Johnson (2023, Legislative Studies Quarterly) hand-coded congressional tweets for polarizing rhetoric, which they define as language aligning the speaker with an in-group against an out-group. We ran our codebook unchanged, except for the genre line, on a balanced sample of 1,184 of their tweets and asked which markers reproduce their human label."),
+             img("full_ps_ballard.png", 5.4 * inch),
+             P("Figure 15. Area under the ROC curve of each marker against the human label, two models. Dotted line: chance.", CAP)]),
+             P("Only derogation reproduces their label (AUC .74-.75; in a joint model it carries essentially all the weight). Turned into a yes/no rule, 'derogation of 1 or more' agrees with their coders at Cohen's kappa .44, better than their two coders agreed with each other (.32). "
+               "Their replication files store the label under the name 'uncivil', and the result says the same thing: what their coders marked is out-party animosity, the affective component, not slant or team identity. So the affective marker is a faithful implementation of a published, human-coded construct, applied at least as consistently as the original coders applied it. The other markers are neither confirmed nor refuted by this test, because their label does not measure them; a slant-coded corpus would be the matching external check for one-sidedness."),
+             P("How the two parts fit together", H),
+             callout("Part 1 gives each show a position with a known reference: where it stands. Part 2 gives each passage, and so each show, a strength with a literature-defined meaning: how hard it takes a side, independent of which side. "
+                     "The horse race showed the position scale loses to the direction rubric at predicting listener party, and Figure 11 showed why: anti-Trump institutional shows sit at the policy centre. Strength is the dimension that distinguishes them from NPR. "
+                     "The natural next step is to score the full corpus with gpt-5.4-mini (about $45) and test whether strength, position, or their interaction predicts audience outcomes (education, trust, election distrust) in the listener data, where one-sidedness has so far been the strongest show-level predictor.", bar=BLUE),
+             P("Open items for Part 2", H),
+             P("<b>Full-corpus scoring</b> with gpt-5.4-mini, then show-year strength alongside the show-year positions. <b>A human check</b> on a few hundred benchmark passages, as was done for the pairwise judgments. <b>A slant-coded external corpus</b> for the one-sided marker. <b>Topic conditioning</b>: strength on health versus elections may differ in ways the pooled score hides."),
+             KeepTogether([P("Appendix. Main fit by year (Part 1)", H),
              grid([["year", "shows", "judgments", "reliability", "vs side", "senators", "median show", "mean liberal", "mean conservative"]] +
                   [[f"{r.year}", f"{r.shows}", f"{r.comparisons:,}", f"{r.rel:.2f}", f"{r.side:.2f}", f"{r.nominate:.2f}", f"{r.med:+.2f}", f"{r.meanL:+.2f}", f"{r.meanR:+.2f}"] for r in V.itertuples()],
                   [0.5 * inch, 0.55 * inch, 0.8 * inch, 0.75 * inch, 0.6 * inch, 0.7 * inch, 0.85 * inch, 0.85 * inch, 1.1 * inch]),
@@ -407,7 +520,10 @@ def main():
                    ["first pass (30 passages), kept for comparison", "data/output/pairwise/full/positions_full_30.csv", f"${COST['pass1']:.2f}"],
                    ["second pass (80 passages): extraction, topic coding, judgments", "data/output/pairwise/full/{breakdowns,domains,comparisons}.jsonl", f"${COST['pass2']:.2f}, 1.5 h at 32 workers"],
                    ["numbers behind every figure", "results/pairwise_full.md", ""],
-                   ["driver and report", "step4_ideology/pairwise_full.py, run_pairwise_full.sh, full_report.py", ""]],
+                   ["driver and report", "step4_ideology/pairwise_full.py, run_pairwise_full.sh, full_report.py", ""],
+                   ["partisan strength: sample, benchmark and scaler labels", "data/output/partisan_strength/{sample.csv, labels_*.jsonl}", "benchmark $16.84; scalers under $3"],
+                   ["partisan strength: codebook, results, references", "results/partisan_strength.md; step4_ideology/partisan_strength.py", ""],
+                   ["external check on Ballard et al. (2023) tweets", "results/partisan_strength_external.md; replication data under data/external (not in git)", "about $9"]],
                   [2.6 * inch, 2.7 * inch, 1.4 * inch]),
              ]
     doc = SimpleDocTemplate(str(OUT), pagesize=letter, leftMargin=0.9 * inch, rightMargin=0.9 * inch, topMargin=0.8 * inch, bottomMargin=0.8 * inch, title="Pairwise ideology scale: full corpus", author="Danielle Yang")
