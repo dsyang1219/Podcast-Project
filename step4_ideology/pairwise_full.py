@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Full-corpus pairwise ideology scale: yearly positions for every show, within-issue pairing, fixed Senate ruler.
 
-Design (the one validated on the sandbox, results/pairwise_issue.md): 30 political passages per show-year
+Design (the one validated on the sandbox, results/pairwise_issue.md): up to PER_SHOW political passages per show-year
 (2018-2026, shows with >= MIN_PASSAGES that year), positions extracted per passage, CAP major-topic coded,
-matchups only between passages of the same topic: 20 show opponents + 12 ruler (2019-21 Senate) passages per
-show-year, both orderings; ruler-ruler verdicts reused from the sandbox issue run. Bradley-Terry per year, the
+matchups only between passages of the same topic: MATCHUPS show opponents + ANCHOR_MATCHUPS ruler (2019-21 Senate)
+passages per show-year, both orderings, the subject passage of each matchup drawn from the show's least-used passages;
+ruler-ruler verdicts reused from the sandbox issue run. The first pass (3 Dec 2026) used 30 passages and 20 + 12
+matchups; `prepare` is incremental, so raising PER_SHOW keeps every earlier passage, extraction, topic code and verdict
+and only adds (positions_full_30.csv keeps the first pass for comparison). Bradley-Terry per year, the
 ruler's DW-NOMINATE scores map each year onto NOMINATE units. Whole-show speech (the construct is positions
 voiced on the show); the host-only column can be added from the speaker layer later.
 
@@ -35,7 +38,8 @@ FULL = ROOT / "data/output/pairwise/full"
 MAIN = ROOT / "data/output/pairwise"
 YEARS = list(range(2018, 2027))
 PERIODS = {str(y): (y, y) for y in YEARS}
-PER_SHOW = 30
+PER_SHOW = 80
+MATCHUPS, ANCHOR_MATCHUPS = 50, 30
 MIN_PASSAGES = 12
 SEED = 20261203
 BAD_DOMAINS = {"20a", "20b", "20c", "3"}      # ill-defined on the left-right axis in the sandbox (consistency .57-.64); sensitivity fit drops them
@@ -45,6 +49,7 @@ def configure():
     ps.OUT = FULL; ps.PERIODS = PERIODS; ps.ANCHORED = True
     pi.OUT = FULL; pi.IOUT = FULL; pi.PERIODS = PERIODS; pi.REUSE_RR = True
     pi.LABELS = {str(y): str(y) for y in YEARS}
+    pi.MATCHUPS = MATCHUPS; pi.ANCHOR_MATCHUPS = ANCHOR_MATCHUPS; pi.BALANCED = True
 
 
 def cmd_prepare(args):
@@ -54,31 +59,36 @@ def cmd_prepare(args):
     m = c.merge(lab, on="chunk_id")
     m = m[(m.politics == "Yes") & (pd.to_numeric(m.n_words, errors="coerce") >= 60)].copy()
     m["year"] = pd.to_datetime(m.pub_date, errors="coerce", utc=True).dt.year
-    rng = random.Random(SEED); rows = []
+    # incremental: passages already in passages.csv stay (their verdicts are in comparisons.jsonl); fill each show-year up to PER_SHOW from the rest
+    prev = pd.read_csv(FULL / "passages.csv", dtype=str) if (FULL / "passages.csv").exists() else pd.DataFrame(columns=["chunk_id"])
+    kept = set(prev.chunk_id)
+    rng = random.Random(SEED if prev.empty else SEED + len(kept)); rows = []
     for (sid, y), g in m.groupby(["collection_id", "year"]):
         if y not in YEARS or len(g) < MIN_PASSAGES: continue
-        idx = list(g.index); rng.shuffle(idx)
-        for i in idx[:PER_SHOW]:
+        old = [i for i in g.index if g.chunk_id[i] in kept]; new = [i for i in g.index if g.chunk_id[i] not in kept]; rng.shuffle(new)
+        for i in (old + new)[:PER_SHOW]:
             r = g.loc[i]
             rows.append({"period": str(int(y)), "show_id": sid, "show_name": r.show_name, "chunk_id": r.chunk_id, "episode_id": r.episode_id,
                          "pub_date": str(r.pub_date)[:10], "label7": r.ideology, "text": r.text})
     p = pd.DataFrame(rows); p.to_csv(FULL / "passages.csv", index=False)
-    # reuse what the sandbox runs already produced: extractions for any shared chunk and for the anchors, CAP codes, ruler-ruler verdicts
+    # reuse what earlier runs already produced: extractions for any shared chunk and for the anchors, CAP codes, ruler-ruler verdicts; never drop this run's own rows
     have = set(p.chunk_id) | set(pd.read_csv(ps.ANCHORS, dtype=str).chunk_id)
-    n_b = 0
-    with open(FULL / "breakdowns.jsonl", "w") as f:
-        for l in open(MAIN / "breakdowns.jsonl"):
-            if json.loads(l)["chunk_id"] in have: f.write(l); n_b += 1
-    n_d = 0
-    with open(FULL / "domains.jsonl", "w") as f:
-        for l in open(MAIN / "issue/domains.jsonl"):
-            if json.loads(l)["chunk_id"] in have: f.write(l); n_d += 1
-    n_r = 0
-    with open(FULL / "comparisons.jsonl", "w") as f:
-        for l in open(MAIN / "issue/comparisons.jsonl"):
-            if json.loads(l)["period"] == "R": f.write(l); n_r += 1
-    print(f"passages: {len(p):,} over {p.show_id.nunique()} shows and {p.groupby(['show_id', 'period']).ngroups:,} show-years; per year {p.groupby('period').show_id.nunique().to_dict()}")
-    print(f"reused: {n_b:,} extractions, {n_d:,} topic codes, {n_r:,} ruler-ruler verdicts")
+    def merge(dst, src, key, keep):
+        got = set()
+        if dst.exists():
+            got = {json.loads(l)[key] for l in open(dst)}
+        n = 0
+        with open(dst, "a") as f:
+            for l in open(src):
+                d = json.loads(l)
+                if keep(d) and d[key] not in got: f.write(l); got.add(d[key]); n += 1
+        return n
+    n_b = merge(FULL / "breakdowns.jsonl", MAIN / "breakdowns.jsonl", "chunk_id", lambda d: d["chunk_id"] in have)
+    n_d = merge(FULL / "domains.jsonl", MAIN / "issue/domains.jsonl", "chunk_id", lambda d: d["chunk_id"] in have)
+    n_r = merge(FULL / "comparisons.jsonl", MAIN / "issue/comparisons.jsonl", "pair_id", lambda d: d["period"] == "R")
+    print(f"passages: {len(p):,} ({len(kept):,} kept from the earlier pass) over {p.show_id.nunique()} shows and {p.groupby(['show_id', 'period']).ngroups:,} show-years; per year {p.groupby('period').show_id.nunique().to_dict()}")
+    print(f"per show-year: median {p.groupby(['show_id', 'period']).size().median():.0f}, at cap {(p.groupby(['show_id', 'period']).size() >= PER_SHOW).sum()}")
+    print(f"newly reused from sandbox: {n_b:,} extractions, {n_d:,} topic codes, {n_r:,} ruler-ruler verdicts")
 
 
 def cmd_fit(args):
@@ -91,7 +101,7 @@ def cmd_fit(args):
     u = pi.load_coded(); nus = u[~u.show_id.str.startswith("SEN:")].groupby(["period", "show_id"]).size()
     rr = comp[comp.period == "R"]
     lines = ["# Full-corpus pairwise scale: yearly positions, within-issue pairing, fixed Senate ruler", "",
-             f"{len(comp) - len(rr):,} show comparisons + {len(rr):,} ruler-ruler verdicts (reused, entering every year); {PER_SHOW} passages per show-year, shows with >= {MIN_PASSAGES} political passages in a year; "
+             f"{len(comp) - len(rr):,} show comparisons + {len(rr):,} ruler-ruler verdicts (reused, entering every year); up to {PER_SHOW} passages per show-year (median {nus.median():.0f}), {MATCHUPS} show + {ANCHOR_MATCHUPS} ruler matchups per show-year, both orderings; shows with >= {MIN_PASSAGES} political passages in a year; "
              f"{nus.index.get_level_values(1).nunique()} shows, {len(nus):,} show-years with usable passages. Matchups pair passages of the same CAP topic. Ruler: 91 senators' 2019-21 floor-speech passages; positions mapped to DW-NOMINATE units per year. "
              "Sensitivity fit drops the topics that were ill-defined on the axis in the sandbox (elections/campaigns, scandals, other government operations, health).", ""]
     fits, rulers, rows = [], [], []
@@ -143,6 +153,34 @@ def cmd_fit(args):
     bal = M.dropna(subset=[y for y in [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026] if y in M])
     if len(bal) >= 10:
         lines += [f"Balanced panel, shows scored every year 2019-2026 (n {len(bal)}): mean position by year " + ", ".join(f"{y} {bal[y].mean():+.2f}" for y in range(2019, 2027) if y in bal) + ".", ""]
+    # year-to-year stability of single-show positions; the 30-passage first pass alongside if it was kept
+    S = allf[(allf.variant == "main") & ~allf.show_id.str.startswith("SEN:")].pivot(index="show_id", columns="period", values="se_nominate"); S.columns = [int(c) for c in S.columns]
+    old = FULL / "positions_full_30.csv"
+    M0 = None
+    if old.exists():
+        o = pd.read_csv(old, dtype={"show_id": str}); o = o[(o.variant == "main") & ~o.show_id.str.startswith("SEN:")]
+        M0 = o.pivot(index="show_id", columns="period", values="nominate_scale"); M0.columns = [int(c) for c in M0.columns]
+    lines += ["## Year-to-year stability of single-show positions", "",
+              "Same show fitted in adjacent years, continuing shows only. 'Expected' is the mean absolute change the bootstrap SEs alone would produce if nothing moved (the bootstrap resamples comparisons, not passages, so it understates sampling noise). "
+              + ("The 30-passage first pass is shown alongside." if M0 is not None else ""), "",
+              "| years | n | Spearman | Pearson | mean abs change | expected from SEs | changes > 1.96 SE" + (" | Spearman, 30-passage pass | mean abs change, 30-passage pass |" if M0 is not None else " |"),
+              "|---|---|---|---|---|---|---|" + ("---|---|" if M0 is not None else "")]
+    for y1, y2 in zip(YEARS[:-1], YEARS[1:]):
+        if y1 not in M or y2 not in M: continue
+        d = M[[y1, y2]].dropna(); se2 = np.sqrt(S.loc[d.index, y1] ** 2 + S.loc[d.index, y2] ** 2)
+        row = f"| {y1} -> {y2} | {len(d)} | {spearmanr(d[y1], d[y2]).statistic:.2f} | {pearsonr(d[y1], d[y2]).statistic:.2f} | {(d[y2] - d[y1]).abs().mean():.2f} | {(se2 * np.sqrt(2 / np.pi)).mean():.2f} | {(((d[y2] - d[y1]).abs() / se2) > 1.96).mean():.0%} |"
+        if M0 is not None and y1 in M0 and y2 in M0:
+            d0 = M0[[y1, y2]].dropna(); row += f" {spearmanr(d0[y1], d0[y2]).statistic:.2f} | {(d0[y2] - d0[y1]).abs().mean():.2f} |"
+        lines.append(row)
+    if 2019 in M and 2026 in M:
+        d = M[[2019, 2026]].dropna(); lines += ["", f"2019 -> 2026 (n {len(d)}): Spearman {spearmanr(d[2019], d[2026]).statistic:.2f}, Pearson {pearsonr(d[2019], d[2026]).statistic:.2f}."]
+    if M0 is not None:
+        both = [(y, spearmanr(M[y].dropna(), M0[y].reindex(M[y].dropna().index)).statistic) for y in YEARS if y in M and y in M0]
+        lines += ["", "Agreement of each year's cross-section with the 30-passage first pass (Spearman): " + ", ".join(f"{y} {r:.2f}" for y, r in both) + ".", ""]
+    nm = pd.read_csv(FULL / "passages.csv", dtype=str, usecols=["show_id", "show_name"]).drop_duplicates("show_id").set_index("show_id").show_name
+    last = M[YEARS[-1]].dropna().sort_values()
+    lines += [f"Face validity, {YEARS[-1]} (NOMINATE units). Most left: " + "; ".join(f"{nm.get(s, s)[:40]} {v:+.2f}" for s, v in last.head(6).items()) + ". Most right: " + "; ".join(f"{nm.get(s, s)[:40]} {v:+.2f}" for s, v in last.tail(6)[::-1].items())
+              + ". Nearest the Senate midpoint: " + "; ".join(f"{nm.get(s, s)[:40]} {v:+.2f}" for s, v in last.iloc[(last.abs()).argsort()[:8]].items()) + ".", ""]
     (ROOT / "results/pairwise_full.md").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
 
 
@@ -152,6 +190,7 @@ if __name__ == "__main__":
     sub.add_parser("prepare")
     for name in ["breakdown", "code", "compare"]:
         s = sub.add_parser(name); s.add_argument("--workers", type=int, default=12); s.add_argument("--tpm", type=float, default=1_000_000); s.add_argument("--tokens-per-call", type=float, default=320)
+        s.add_argument("--plan-only", action="store_true", help="compare: print the number of comparisons to run and exit")
     f = sub.add_parser("fit"); f.add_argument("--boot", type=int, default=200)
     args = ap.parse_args(); configure()
     if args.cmd == "prepare": cmd_prepare(args)

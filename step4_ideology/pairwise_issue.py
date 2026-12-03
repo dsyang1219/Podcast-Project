@@ -37,6 +37,7 @@ from pairwise_scale import (OUT, PERIODS, SEED, RULER_PERIOD, MATCHUPS, ANCHOR_M
 
 IOUT = OUT / "issue"
 LABELS = {"P1": "2019-2021", "P2": "2024-2026"}   # period text in the show-show prompt; other period keys (years) are used as-is
+BALANCED = False                                   # True: the subject passage of each new matchup is the show's least-used passage so far (full-corpus driver)
 REUSE_RR = False                                   # True: do not generate ruler-ruler matchups (they are copied in from an earlier run)
 CAP = {
     "1": "Macroeconomics (taxes, budget, inflation, interest rates, unemployment)",
@@ -122,7 +123,12 @@ def cmd_compare(args):
     u = load_coded()
     print(f"coded usable passages: {len(u):,}; domains: {u.domain.value_counts().head(8).to_dict()}", flush=True)
     out = IOUT / "comparisons.jsonl"
-    done = {json.loads(l)["pair_id"] for l in open(out)} if out.exists() else set()
+    done, done_k, uses = set(), set(), {}
+    if out.exists():
+        for l in open(out):
+            d = json.loads(l); done.add(d["pair_id"])
+            parts = d["pair_id"].split(":"); done_k.add((parts[0], parts[1], d["pair_id"].rsplit(":", 2)[1]))   # opponent ids may contain ':' (SEN:...)
+            uses[d["chunk_a"]] = uses.get(d["chunk_a"], 0) + 1; uses[d["chunk_b"]] = uses.get(d["chunk_b"], 0) + 1
     rng = random.Random(SEED + 11); plan = []
     def add(period, s, o, a, b, k):
         for order in (0, 1):
@@ -131,6 +137,11 @@ def cmd_compare(args):
             first, second = (a, b) if order == 0 else (b, a)
             plan.append({"pair_id": pid, "period": period, "show_a": first["show_id"], "show_b": second["show_id"], "chunk_a": first["chunk_id"], "chunk_b": second["chunk_id"],
                          "order": order, "domain": a["domain"], "pa": first["positions"], "pb": second["positions"]})
+        uses[a["chunk_id"]] = uses.get(a["chunk_id"], 0) + 2; uses[b["chunk_id"]] = uses.get(b["chunk_id"], 0) + 2
+    def pick(mine):
+        if not BALANCED: return rng.choice(mine)
+        lo = min(uses.get(r["chunk_id"], 0) for r in mine)
+        return rng.choice([r for r in mine if uses.get(r["chunk_id"], 0) == lo])
     ruler = u[(u.period == RULER_PERIOD) & u.show_id.str.startswith("SEN:")]
     byr = {s: g.to_dict("records") for s, g in ruler.groupby("show_id")}
     byr_dom = {k: g.to_dict("records") for k, g in ruler.groupby("domain")}
@@ -143,13 +154,15 @@ def cmd_compare(args):
             mine = by[s]
             k = 0; tries = 0
             while k < MATCHUPS and tries < 200:          # show vs show, same domain
-                tries += 1; a = rng.choice(mine)
+                if BALANCED and (period, s, str(k)) in done_k: k += 1; continue     # matchup k already judged in an earlier run (whatever its opponent)
+                tries += 1; a = pick(mine)
                 pool = [r for r in by_dom.get(a["domain"], []) if r["show_id"] != s]
                 if not pool: continue
                 b = rng.choice(pool); add(period, s, b["show_id"], a, b, k); k += 1
             k = 0; tries = 0
             while k < ANCHOR_MATCHUPS and tries < 200:   # show vs ruler, same domain
-                tries += 1; a = rng.choice(mine)
+                if BALANCED and (f"R{period}", s, f"r{k}") in done_k: k += 1; continue
+                tries += 1; a = pick(mine)
                 pool = byr_dom.get(a["domain"], [])
                 if not pool: continue
                 b = rng.choice(pool); add(f"R{period}", s, b["show_id"], a, b, f"r{k}"); k += 1
@@ -162,6 +175,7 @@ def cmd_compare(args):
             if not pool: continue
             b = rng.choice(pool); add("R", s, b["show_id"], a, b, f"r{k}"); k += 1
     print(f"comparisons to run: {len(plan):,} ({len(done):,} done)", flush=True)
+    if getattr(args, "plan_only", False): return
     score_ideology.MIN_INTERVAL = 60.0 / (args.tpm / args.tokens_per_call) * 1.1
     cl = client(); schema = jschema("answer", {"answer": {"type": "string", "enum": ["A", "B", "Tie"]}})
     labels = LABELS
