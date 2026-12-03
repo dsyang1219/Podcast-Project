@@ -36,6 +36,8 @@ from pairwise_scale import (OUT, PERIODS, SEED, RULER_PERIOD, MATCHUPS, ANCHOR_M
                             PROMPT_CMP_RULER, JUDGE_PERIOD, JUDGE_RULER, ask, client, jschema, cost, bradley_terry, fit_period, _lock)
 
 IOUT = OUT / "issue"
+LABELS = {"P1": "2019-2021", "P2": "2024-2026"}   # period text in the show-show prompt; other period keys (years) are used as-is
+REUSE_RR = False                                   # True: do not generate ruler-ruler matchups (they are copied in from an earlier run)
 CAP = {
     "1": "Macroeconomics (taxes, budget, inflation, interest rates, unemployment)",
     "2": "Civil rights, minority issues, civil liberties (discrimination, voting rights, abortion, LGBTQ rights, free speech, religious liberty, gun rights as a right)",
@@ -152,7 +154,7 @@ def cmd_compare(args):
                 if not pool: continue
                 b = rng.choice(pool); add(f"R{period}", s, b["show_id"], a, b, f"r{k}"); k += 1
         print(f"  {period}: {len(shows)} shows", flush=True)
-    for s, mine in byr.items():                           # ruler vs ruler, same domain, once
+    for s, mine in ([] if REUSE_RR else byr.items()):     # ruler vs ruler, same domain, once (or reused from an earlier run)
         k = 0; tries = 0
         while k < ANCHOR_SELF and tries < 200:
             tries += 1; a = rng.choice(mine)
@@ -162,12 +164,12 @@ def cmd_compare(args):
     print(f"comparisons to run: {len(plan):,} ({len(done):,} done)", flush=True)
     score_ideology.MIN_INTERVAL = 60.0 / (args.tpm / args.tokens_per_call) * 1.1
     cl = client(); schema = jschema("answer", {"answer": {"type": "string", "enum": ["A", "B", "Tie"]}})
-    labels = {"P1": "2019-2021", "P2": "2024-2026"}
+    labels = LABELS
     def one(d):
         if d["show_a"].startswith("SEN:") or d["show_b"].startswith("SEN:"):
             head, judge = PROMPT_CMP_RULER, JUDGE_RULER
         else:
-            head = PROMPT_CMP_ANCHORED.format(period=labels[d["period"]]); judge = JUDGE_PERIOD.format(period=labels[d["period"]])
+            head = PROMPT_CMP_ANCHORED.format(period=labels.get(d["period"], d["period"])); judge = JUDGE_PERIOD.format(period=labels.get(d["period"], d["period"]))
         res = ask(cl, SYSTEM_CMP, PROMPT_CMP.format(head=head, judge=judge, a=d["pa"], b=d["pb"]), schema, 48)
         return d, (res or {}).get("answer")
     f = open(out, "a"); n = 0; t0 = time.monotonic()
