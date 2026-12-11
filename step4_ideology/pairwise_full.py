@@ -71,7 +71,10 @@ def cmd_prepare(args):
             r = g.loc[i]
             rows.append({"period": str(int(y)), "show_id": sid, "show_name": r.show_name, "chunk_id": r.chunk_id, "episode_id": r.episode_id,
                          "pub_date": str(r.pub_date)[:10], "label7": r.ideology, "text": r.text})
-    p = pd.DataFrame(rows); p.to_csv(FULL / "passages.csv", index=False)
+    p = pd.DataFrame(rows)
+    if not prev.empty and "show_id" in prev.columns:   # keep senator-guest passages added by senators_on_podcasts.py
+        p = pd.concat([p, prev[prev.show_id.str.startswith("SENPOD:")]], ignore_index=True)
+    p.to_csv(FULL / "passages.csv", index=False)
     # reuse what earlier runs already produced: extractions for any shared chunk and for the anchors, CAP codes, ruler-ruler verdicts; never drop this run's own rows
     have = set(p.chunk_id) | set(pd.read_csv(ps.ANCHORS, dtype=str).chunk_id)
     def merge(dst, src, key, keep):
@@ -95,7 +98,7 @@ def cmd_prepare(args):
 def thin_show_years() -> set:
     """(period, show_id) pairs whose scored passages come from fewer than MIN_EPISODES distinct episodes."""
     P = pd.read_csv(FULL / "passages.csv", dtype=str)
-    P = P[~P.show_id.str.startswith("SEN:")]
+    P = P[~P.show_id.str.startswith(("SEN:", "SENPOD:"))]   # senator-guest entities (senators_on_podcasts.py) are pooled across years and exempt
     eps = P.groupby(["period", "show_id"]).episode_id.nunique()
     return set(eps[eps < MIN_EPISODES].index)
 
@@ -109,9 +112,10 @@ def cmd_fit(args):
     comp["period"] = comp.period.str.replace("^R(\\d{4})$", r"\1", regex=True)
     thin = thin_show_years()
     n_before = len(comp)
+    comp = comp[~(comp.show_a.str.startswith("SENPOD:") | comp.show_b.str.startswith("SENPOD:"))]   # senator-guest entities live in senators_on_podcasts.py fit
     comp = comp[~(pd.Series(list(zip(comp.period, comp.show_a))).isin(thin).values | pd.Series(list(zip(comp.period, comp.show_b))).isin(thin).values)]
     print(f"dropped {n_before - len(comp):,} comparisons from {len(thin)} show-years with fewer than {MIN_EPISODES} episodes")
-    u = pi.load_coded(); nus = u[~u.show_id.str.startswith("SEN:")].groupby(["period", "show_id"]).size()
+    u = pi.load_coded(); nus = u[~u.show_id.str.startswith(("SEN:", "SENPOD:"))].groupby(["period", "show_id"]).size()
     nus = nus[[k not in thin for k in nus.index]]
     rr = comp[comp.period == "R"]
     lines = ["# Full-corpus pairwise scale: yearly positions, within-issue pairing, fixed Senate ruler", "",

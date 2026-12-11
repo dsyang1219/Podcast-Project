@@ -5,7 +5,7 @@ Step 1, `tag`: give every show passage of the full-corpus pairwise run (data/out
 the share of its words spoken by the show's host, by locating the passage text inside the episode's diarized
 segments (data/diarization/<show>/<episode>.json; speaker roles from data/output/diarization/episode_speakers.csv).
 No model calls. Output: data/output/pairwise/full/passage_roles.csv with
-    chunk_id, episode_id, show_id, located, n_words, host_share, regular_share, guest_share, mean_purity, role
+    chunk_id, episode_id, show_id, located, n_words, host_share, regular_share, guest_share, mean_purity, role, top_speaker, top_speaker_share
 where role = host (host_share >= 0.8), guest (host_share <= 0.2, speaker is a guest or regular), else mixed;
 episodes without aligned diarization get located = 0. Location is exact first (first and last 8 words), then
 tolerant: the passage's word 4-grams vote for an offset into the episode word stream and the best offset is
@@ -120,13 +120,16 @@ def tag_episode(job: tuple) -> list[dict]:
         if span is not None:
             n = len(span)
             share = {"host": 0, "regular": 0, "guest": 0}
+            spk_n: dict = {}
             pur = []
             for j in span:
                 s = segs[seg_ix[j]]
                 share[roles.get(s.get("speaker"), "guest")] += 1
+                spk_n[s.get("speaker")] = spk_n.get(s.get("speaker"), 0) + 1
                 pur.append(s.get("purity", np.nan))
+            top = max(spk_n, key=spk_n.get)
             rec.update(located=1, host_share=share["host"] / n, regular_share=share["regular"] / n, guest_share=share["guest"] / n,
-                       mean_purity=float(np.nanmean(pur)) if pur else np.nan)
+                       mean_purity=float(np.nanmean(pur)) if pur else np.nan, top_speaker=top, top_speaker_share=spk_n[top] / n)
             hs = rec["host_share"]
             rec["role"] = "host" if hs >= HOST_MIN else ("guest" if hs <= GUEST_MAX else "mixed")
         out.append(rec)
@@ -180,6 +183,7 @@ def relabelled_comparisons() -> pd.DataFrame:
     role = dict(zip(R.chunk_id, R.role.fillna("unlocated")))
     episode = dict(zip(R.chunk_id, R.episode_id))
     comp = pd.DataFrame([json.loads(l) for l in open(FULL / "comparisons.jsonl")])
+    comp = comp[~(comp.show_a.str.startswith("SENPOD:") | comp.show_b.str.startswith("SENPOD:"))]
     comp["period"] = comp.period.str.replace(r"^R(\d{4})$", r"\1", regex=True)
     thin = thin_show_years()
     comp = comp[~(pd.Series(list(zip(comp.period, comp.show_a))).isin(thin).values | pd.Series(list(zip(comp.period, comp.show_b))).isin(thin).values)]
