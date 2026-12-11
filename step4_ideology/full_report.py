@@ -123,13 +123,19 @@ def fig_drift(m):
     ax = axes[0]
     allm = [W[y].mean() for y in YEARS]; bal = W.dropna(subset=list(range(2019, 2027)))
     ax.plot(YEARS, allm, color=ORANGE, lw=2, marker="o", ms=4, label="all scored shows (entry changes the mix)")
-    ax.plot(range(2019, 2027), [bal[y].mean() for y in range(2019, 2027)], color=BLUE, lw=2, marker="o", ms=4, label=f"balanced panel, same {len(bal)} shows every year")
-    ax.axhline(0, color=GRAY, lw=0.8); ax.set_title("Field mean: entry, not movement", loc="left", fontsize=9.5, color=INK); ax.legend(fontsize=7, loc="upper left")
+    balm = {y: bal[y].mean() for y in range(2019, 2027)}; fm = dict(zip(YEARS, allm))
+    ax.plot(range(2019, 2027), [balm[y] for y in range(2019, 2027)], color=BLUE, lw=2, marker="o", ms=4, label=f"balanced panel, same {len(bal)} shows every year")
+    ax.annotate(f"{fm[2026] - fm[2019]:+.2f} since 2019", (2026, fm[2026]), xytext=(4, 6), textcoords="offset points", color=ORANGE, fontsize=7, ha="left")
+    ax.annotate(f"{balm[2026] - balm[2019]:+.2f} since 2019", (2026, balm[2026]), xytext=(4, -9), textcoords="offset points", color=BLUE, fontsize=7, ha="left")
+    ax.axhline(0, color=GRAY, lw=0.8); ax.set_title("Field mean: half entry, half movement", loc="left", fontsize=9, color=INK); ax.legend(fontsize=7, loc="upper left")
+    ax.set_xlim(2017.6, 2027.8)
+    bal.attrs.update(field_change=fm[2026] - fm[2019], panel_change=balm[2026] - balm[2019], panel_change_2025=balm[2025] - balm[2019],
+                     nL=int((lean.reindex(bal.index) == "L").sum()), nR=int((lean.reindex(bal.index) == "R").sum()))
     ax.set_ylabel("mean position (NOMINATE units)"); ax.set_xticks(YEARS[::2]); ax.grid(axis="x", visible=False)
     ax = axes[1]
     for k, colr in [("L", BLUE), ("R", RED)]:
         q = W[lean == k]; ax.plot(YEARS, [q[y].mean() for y in YEARS], color=colr, lw=2, marker="o", ms=4, label=LN[k])
-    ax.axhline(0, color=GRAY, lw=0.8); ax.set_title("Mean by side, all scored shows", loc="left", fontsize=9.5, color=INK); ax.legend(fontsize=7, loc="center left")
+    ax.axhline(0, color=GRAY, lw=0.8); ax.set_title("By side, all scored shows", loc="left", fontsize=9, color=INK); ax.legend(fontsize=7, loc="center left")
     ax.set_xticks(YEARS[::2]); ax.grid(axis="x", visible=False)
     fig.savefig(FIG / "full_drift.png"); plt.close(fig)
     return bal
@@ -415,7 +421,7 @@ def main():
              tiles([(f"{n_shows}", "shows scored"), (f"{n_sy:,}", "show-years, 2018-2026"), (f"{n_comp:,}", "pairwise judgments"), (f"${COST['pass1'] + COST['pass2']:.0f}", "total API cost, both passes")]),
              Spacer(1, 10),
              P("How it works, in four steps", H),
-             steps([("1. Sample", "For each show and year, up to 80 passages the ideology classifier marked as political (median 54 usable after extraction). Shows need at least 12 political passages in a year; 1,073 show-years qualify."),
+             steps([("1. Sample", "For each show and year, up to 80 passages the ideology classifier marked as political (median 54 usable after extraction). Shows need at least 12 political passages and at least 3 episodes in a year; 1,053 show-years qualify (20 single- or two-episode years, mostly a feed's first or last year, are set aside: one interview is not a year of a show)."),
                     ("2. Extract and code", "The model rewrites each passage as a short list of 'issue: stance' lines, then assigns a Comparative Agendas Project topic (health, economy, immigration, and so on)."),
                     ("3. Compare", "Each show-year's passages are matched against 50 passages from other shows and 30 Senate floor-speech passages on the <i>same topic</i>, in both orders. The judge answers only 'A further right', 'B further right', or 'tie'."),
                     ("4. Scale", "A Bradley-Terry model turns the win-loss record into one position per show-year with a bootstrap standard error. The senators' fitted positions are regressed on their DW-NOMINATE scores, and that line maps every show onto NOMINATE units; the same 91 senators anchor every year.")]),
@@ -438,12 +444,13 @@ def main():
              P("How the field changed, and why survivorship matters here", H),
              P(f"The mean position of all scored shows drifts right, from {field[0]:+.2f} in 2018 to {field[-1]:+.2f} in 2026. That number mixes two things: shows changing what they say, and new shows entering the chart. The corpus lets us separate them."),
              KeepTogether([img("full_drift.png", 6.6 * inch),
-             P(f"Figure 6. Left: the mean over all scored shows (orange) against the mean of the {len(bal)} shows scored in every year 2019-2026 (blue). The balanced panel is flat; the field moves. Right: liberal and conservative means over all scored shows.", CAP)]),
+             P(f"Figure 6. Left: the mean over all scored shows (orange) against the mean of the {len(bal)} shows scored in every year 2019-2026 (blue). The field rises {bal.attrs['field_change']:+.2f} from 2019 to 2026; the same {len(bal)} shows rise {bal.attrs['panel_change']:+.2f} ({bal.attrs['panel_change_2025']:+.2f} to their 2025 peak). About half of the field's rise is movement within continuing shows, the rest is entry. Right: liberal and conservative means over all scored shows.", CAP)]),
              KeepTogether([img("full_continuing.png", 6.4 * inch),
-             P("Figure 7. Change between two years among shows present in both, so composition is held fixed. Conservative shows that stayed on the chart moved right; liberal shows barely moved until 2021-2024.", CAP)]),
+             P("Figure 7. Change between two years among shows present in both, so composition is held fixed. Conservative shows that stayed on the chart moved right in every window; liberal shows drifted slightly left to 2021, then right in 2021-2024. The grey bar is the count-weighted mean of the two sides; weighting by precision instead gives the same value to two decimals.", CAP)]),
              callout(f"<b>Reading.</b> Among shows present in both 2019 and 2025, the average move was {ch_all['mean']:+.2f} units (n {ch_all.n}): liberal shows {ch_L['mean']:+.2f} (n {ch_L.n}), conservative shows {ch_R['mean']:+.2f} (n {ch_R.n}), "
-                     f"about {ch_R['mean'] / gap:.0%} of the distance between the two caucus medians. The balanced panel's mean is flat. So the field's rightward drift is mostly <b>entry</b>: new conservative shows arriving, "
-                     "plus a real rightward move among conservative incumbents. The sample is shows that charted, so this describes what a listener could find on the charts, not all podcasts that exist. That is the right population for a question about the media environment, and the entry-versus-movement split is only possible because every show is on one fixed scale.", bar=ORANGE),
+                     f"about {ch_R['mean'] / gap:.0%} of the distance between the two caucus medians. The all-shows figure is the count-weighted mean of the two sides, (({ch_L.n} x {ch_L['mean']:+.2f}) + ({ch_R.n} x {ch_R['mean']:+.2f})) / {ch_all.n}, which is why it sits nearer the liberal value. "
+                     f"The balanced panel's mean rises {bal.attrs['panel_change']:+.2f} over 2019-2026 against the field's {bal.attrs['field_change']:+.2f}. So the field's rightward drift is about half <b>movement</b>, concentrated among conservative incumbents, and about half <b>entry</b>, new conservative shows arriving. "
+                     "An earlier version of this report called the panel flat; it is not. The sample is shows that charted, so this describes what a listener could find on the charts, not all podcasts that exist. That is the right population for a question about the media environment, and the entry-versus-movement split is only possible because every show is on one fixed scale.", bar=ORANGE),
              P("Can we trust a single show's position? The fix", H),
              P("The first pass used 30 passages per show-year. Cross-sections were right (each year's ranking agrees .87 to .94 with the second pass), but a show's position jumped around from year to year: adjacent-year rank correlation .55 to .77 and a typical swing of a quarter of a unit, "
                "too much to say anything about one show over time. The bootstrap standard errors did not show this because they resample judgments, not passages: which 30 passages happened to be drawn mattered. The second pass raised the draw to 80 passages and 80 matchups per show-year, reusing everything from the first."),
