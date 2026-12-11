@@ -41,6 +41,7 @@ PERIODS = {str(y): (y, y) for y in YEARS}
 PER_SHOW = 80
 MATCHUPS, ANCHOR_MATCHUPS = 50, 30
 MIN_PASSAGES = 12
+MIN_EPISODES = 3       # a show-year built from fewer episodes is one or two conversations, not a year of the show (fit only; passages stay in the pool)
 SEED = 20261203
 BAD_DOMAINS = {"20a", "20b", "20c", "3"}      # ill-defined on the left-right axis in the sandbox (consistency .57-.64); sensitivity fit drops them
 
@@ -91,6 +92,14 @@ def cmd_prepare(args):
     print(f"newly reused from sandbox: {n_b:,} extractions, {n_d:,} topic codes, {n_r:,} ruler-ruler verdicts")
 
 
+def thin_show_years() -> set:
+    """(period, show_id) pairs whose scored passages come from fewer than MIN_EPISODES distinct episodes."""
+    P = pd.read_csv(FULL / "passages.csv", dtype=str)
+    P = P[~P.show_id.str.startswith("SEN:")]
+    eps = P.groupby(["period", "show_id"]).episode_id.nunique()
+    return set(eps[eps < MIN_EPISODES].index)
+
+
 def cmd_fit(args):
     from scipy.stats import spearmanr, pearsonr
     so = pd.read_csv(ROOT / "data/output/show_level_outcomes.csv", dtype={"show_id": str}).set_index("show_id")
@@ -98,11 +107,16 @@ def cmd_fit(args):
     nom = pd.read_csv(ps.ANCHORS, dtype=str).drop_duplicates(["period", "show_id"]).set_index(["period", "show_id"])
     comp = pd.DataFrame([json.loads(l) for l in open(FULL / "comparisons.jsonl")])
     comp["period"] = comp.period.str.replace("^R(\\d{4})$", r"\1", regex=True)
+    thin = thin_show_years()
+    n_before = len(comp)
+    comp = comp[~(pd.Series(list(zip(comp.period, comp.show_a))).isin(thin).values | pd.Series(list(zip(comp.period, comp.show_b))).isin(thin).values)]
+    print(f"dropped {n_before - len(comp):,} comparisons from {len(thin)} show-years with fewer than {MIN_EPISODES} episodes")
     u = pi.load_coded(); nus = u[~u.show_id.str.startswith("SEN:")].groupby(["period", "show_id"]).size()
+    nus = nus[[k not in thin for k in nus.index]]
     rr = comp[comp.period == "R"]
     lines = ["# Full-corpus pairwise scale: yearly positions, within-issue pairing, fixed Senate ruler", "",
              f"{len(comp) - len(rr):,} show comparisons + {len(rr):,} ruler-ruler verdicts (reused, entering every year); up to {PER_SHOW} passages per show-year (median {nus.median():.0f}), {MATCHUPS} show + {ANCHOR_MATCHUPS} ruler matchups per show-year, both orderings; shows with >= {MIN_PASSAGES} political passages in a year; "
-             f"{nus.index.get_level_values(1).nunique()} shows, {len(nus):,} show-years with usable passages. Matchups pair passages of the same CAP topic. Ruler: 91 senators' 2019-21 floor-speech passages; positions mapped to DW-NOMINATE units per year. "
+             f"{nus.index.get_level_values(1).nunique()} shows, {len(nus):,} show-years with usable passages after dropping {len(thin)} show-years whose passages came from fewer than {MIN_EPISODES} episodes (a single interview is not a year of a show). Matchups pair passages of the same CAP topic. Ruler: 91 senators' 2019-21 floor-speech passages; positions mapped to DW-NOMINATE units per year. "
              "Sensitivity fit drops the topics that were ill-defined on the axis in the sandbox (elections/campaigns, scandals, other government operations, health).", ""]
     fits, rulers, rows = [], [], []
     for variant, keep in [("main", None), ("no_bad_domains", lambda d: ~d.domain.isin(BAD_DOMAINS))]:
