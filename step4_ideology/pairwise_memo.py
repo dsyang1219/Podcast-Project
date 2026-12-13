@@ -73,7 +73,7 @@ def code(s):
 
 story = []
 story += [P("Scaling the ideology of political podcasts by pairwise comparison", TITLE),
-          P("Methods memo for the Talking at the Audience project, version 2. Danielle Yang, 2 December 2026 (v1 30 November). "
+          P("Methods memo for the Talking at the Audience project, version 3. Danielle Yang, 11 December 2026 (v1 30 November, v2 2 December). "
             "Code in step4_ideology/ of the project repository; reports in results/pairwise_*.md.", SUB)]
 
 # ------------------------------------------------------------------ summary
@@ -100,6 +100,10 @@ story += [P("Summary", H1),
             "stationary show as a leftward move (Pod Save America is the clean case). (iii) Davidson's tie model with an order-effect term reproduces the positions exactly "
             "and estimates the position bias (first-listed wins 59% at equal positions) instead of cancelling it by design. (iv) A within-issue design, pairing only passages "
             "on the same Comparative Agendas Project topic, improves every validity number at the same cost and becomes the default."),
+          P("<b>New in version 3.</b> The ruler is checked from the other direction (section 4.10). Seventy-five of the 91 ruler senators appear as guests on the podcasts; "
+            "their own guest speech, cut into passages and scored on the same ruler, recovers their roll-call positions at least as well as their floor speeches do "
+            "(Spearman 0.88 against 0.85 on the 47 well-measured senators, slopes 1.09 and 0.98), with no systematic difference in distance from the centre between the two venues. "
+            "The full-corpus run (1,053 show-years, 2018-2026) is complete and reported separately in results/pairwise_full_report.pdf; the numbers in sections 4.1-4.9 remain the sandbox results they were."),
           P("Two findings about the measure itself matter for the paper. First, speech is a weak within-party signal: the scale orders Democrats "
             "from Republicans cleanly but orders senators within a party poorly (0.17-0.39), so the measure is a strong ordinal scale with a known "
             "reference, not an interval scale within a party. Second, a passage-based measure captures the positions voiced on a show, including guests "
@@ -300,16 +304,59 @@ story += [P("4.6 Horse race against the Much score", H2),
                     "Shows are not single points: the SD of a show's topic-specific offsets is 0.40-0.44 against a position SD of 0.74-0.80, so about a third of where a show sits is topic-specific. The common position still correlates 0.97-0.98 with the pooled fit.",
                     "The rightward shift replicates (+0.152), so it is not an artefact of pairing across topics."])]
 
+# ------------------------------------------------------------------ 4.10 senators as guests
+story += [P("4.10 Senators as podcast guests: the same people in two venues", H2),
+          P("Anchoring media on legislators is an old move. Groseclose and Milyo (2005) placed outlets on the ADA scale through the think tanks they cited, matched to the citation habits of "
+            "members of Congress; Gentzkow and Shapiro (2010) measured newspaper slant by phrases that separate Democrats from Republicans in the Congressional Record. The standing objection to both, "
+            "and to this ruler, is that congressional speech is a strange yardstick for media talk. The corpus offers a direct test: many of the ruler senators also talk on the podcasts, as guests, "
+            "in the register the shows are scored in. If the ruler is sound, a senator's guest speech should land where the senator's votes say it should, and about where the floor speech put them."),
+          P("<b>Finding the appearances.</b> Two channels over the full corpus (85,127 episodes, speaker layer from the diarization): episode titles that present a ruler senator as the guest "
+            "('with Sen.', 'joins', 'interview with'), and transcripts in which someone other than a guest-sized speaker says the senator's name within a few words of a greeting phrase, in the window "
+            "around that speaker's first long turn. Shows the senator hosts or co-hosts are excluded (Verdict for Cruz, and Ben Ferguson's other feeds, which re-air it). The text rules produced 1,110 "
+            "candidate (episode, speaker, senator) triples; by eye about 60 percent were right, the misses being journalists greeted while a senator was discussed. gpt-5.4-mini then read each "
+            "introduction and three samples of the speaker's own words and answered whether the speaker is that senator: 717 confirmed, 393 rejected, $0.51. Candidates whose own speech carried "
+            "first-person Senate markers (my colleagues, I voted, my bill) were confirmed 80 percent of the time, the rest 51 percent, so the model check was necessary. "
+            "Result: 75 of the 91 ruler senators appear as guests, on 129 shows; Sanders (52 episodes), Chris Murphy (51), Ron Johnson (45), Klobuchar (35), Rand Paul (34), Booker, Graham and Cotton (27 each) most often."),
+          P("<b>Scoring.</b> Each confirmed senator's own speech was cut into passages of 120-220 words (speaker purity at least 0.75, up to 40 per senator drawn round-robin across episodes so one interview "
+            "cannot dominate): 2,004 passages. They went through the unchanged pipeline (extraction, CAP topic, within-issue matchups: 20 show opponents and 20 ruler passages per senator-year, both orderings; "
+            "20,960 comparisons, $2.05) and were fitted pooled over 2018-2026 as one entity per senator alongside every show's host and guest entities and the 91 floor-speech anchors. "
+            "Seventy-four senators have 16 or more judgments (median SE 0.09 NOMINATE units); the statistics below use the 47 with at least 20 passages from at least 3 episodes (23 Republicans, 24 Democrats and independents)."),
+          img("senators_podcast_vs_floor.png", 6.6 * inch),
+          P("Left and middle: the same 91 senators' floor speeches, and the 74 who appear as guests' podcast speech, against their roll-call DW-NOMINATE; solid dots are the well-measured 47, "
+            "the line is fitted to them, dashed is the identity. Right: each senator's two venues against each other.", SM),
+          table([["well-measured senators (n 47)", "floor speeches", "podcast appearances"],
+                 ["Spearman with roll-call DW-NOMINATE", "0.85", "0.88"],
+                 ["slope on roll-call (1 = no compression)", "0.98", "1.09"],
+                 ["mean |residual| from roll-call", "0.23", "0.23"],
+                 ["mean distance from the Senate midpoint", "0.50", "0.55"],
+                 ["within-party Spearman, Democrats and independents", "0.59", "0.82"],
+                 ["within-party Spearman, Republicans", "0.31", "0.19"],
+                 ["agreement between the two venues, Pearson", "0.79", ""]], widths=[3.2 * inch, 1.5 * inch, 1.5 * inch]),
+          Spacer(1, 6),
+          *bullets(["<b>The yardstick holds.</b> Senators speaking as podcast guests land where their votes say, at least as well as their floor speeches place them, and neither venue compresses "
+                    "the scale (slopes 0.98 and 1.09). The ruler's units survive the change of register.",
+                    "<b>No venue effect on extremity.</b> Distance from the midpoint is 0.55 on podcasts and 0.50 on the floor; the paired difference is +0.05 (SE 0.06, Wilcoxon p 0.77), and 47 percent "
+                    "of senators read further out on podcasts. Republicans read 0.13 further out on podcasts than on the floor and Democrats 0.03 closer in; neither is reliable at this n. "
+                    "Floor speech does not systematically understate senators, so positions anchored on it are not biased toward the centre.",
+                    "<b>Within party, the venues differ by person, not by direction.</b> Podcast speech orders Democrats by their votes much better than floor speech does (0.82 against 0.59); for "
+                    "Republicans both venues are weak. Individual gaps are large in both directions: Cruz reads +0.53 on the floor, +0.87 on podcasts, +0.78 in votes; Rand Paul +0.11, +0.40, +0.88 "
+                    "(libertarian floor speeches on surveillance and spending read near the centre); Sanders -0.41, -0.92, -0.55; McConnell +0.66, -0.05, +0.40. These are the single-axis cases of section 5.",
+                    "<b>A second anchor set.</b> The 74 senator-guest entities are podcast speech with known roll-call scores, inside the corpus. They can serve as an alternative ruler for the "
+                    "'external text' objection, and as a bridge if floor speech is ever dropped. The large podcast-right outliers (Braun, Sullivan, Hawley, Marshall) rest on one or two conservative shows each "
+                    "and should be quoted with their episode counts.",
+                    "Code: step4_ideology/senators_on_podcasts.py (inventory, verify, passages, compare, fit) and fig_senators.py; table in results/senators_on_podcasts.md; positions in "
+                    "data/output/pairwise/full/senators_podcast_vs_floor.csv. Total cost of the check $3.45."])]
+
 # ------------------------------------------------------------------ limitations
 story += [P("5. Limitations", H1),
           *bullets(["<b>Within-party resolution is weak.</b> Speech separates the parties well and orders senators within a party poorly. Claims about distances between two shows on the same side should be made cautiously and with the standard errors.",
-                    "<b>Senate floor speech is an imperfect ruler.</b> It is procedural and local in places (0.58 to 0.87 human agreement on senator pairs depending on frame), and the mapping from podcast talk to floor talk is a modelling assumption. Alternatives (candidate debates, party platforms) would be worth a comparison.",
+                    "<b>Senate floor speech is an imperfect ruler.</b> It is procedural and local in places (0.58 to 0.87 human agreement on senator pairs depending on frame), and the mapping from podcast talk to floor talk is a modelling assumption. Section 4.10 tests that assumption on the senators themselves and finds no venue bias on average, with large person-level differences; the senator-guest entities are a within-corpus alternative ruler.",
                     "<b>The measure is of voiced positions, not host belief.</b> Guests, clips and quoted opponents count. The host-only variant exists for shows with an identified fixed host.",
                     "<b>Single-axis ambiguity.</b> Libertarian, anti-war and populist-right shows are not well ordered on one axis; their positions move under prompt variants and are where humans and the model disagree.",
-                    "<b>External text.</b> The anchors are Senate speech, outside the podcast corpus. The paper's within-corpus analyses do not need them; they matter for the NOMINATE units and the cross-period claim.",
+                    "<b>External text.</b> The anchors are Senate speech, outside the podcast corpus. The paper's within-corpus analyses do not need them; they matter for the NOMINATE units and the cross-period claim. The 74 senators scored from their own podcast appearances (4.10) are an in-corpus anchor set with the same roll-call reference.",
                     "<b>One judge model, one vendor.</b> Robust across OpenAI models and prompts; not yet checked against another vendor.",
                     "<b>Not a predictor of audiences.</b> The rubric's direction score predicts listener partisanship better; this scale is for units, reference and change over time.",
-                    "<b>Sandbox only so far.</b> All numbers are from the k = 5 slice; the full-corpus run is next."])]
+                    "<b>Sections 4.1-4.9 are sandbox numbers.</b> The full-corpus run (1,053 show-years) is reported in results/pairwise_full_report.pdf; section 4.10 uses the full corpus."])]
 
 # ------------------------------------------------------------------ decisions
 story += [P("6. Decisions and next steps", H1),
@@ -318,7 +365,7 @@ story += [P("6. Decisions and next steps", H1),
                     "<b>Division of labour with the rubric:</b> the direction score stays for the audience analyses; the pairwise scale carries the reference, the standard errors and the over-time claims; both reported, with their 0.8 correlation.",
                     "<b>Judge:</b> gpt-5.4-mini with the pilot prompt. The larger model buys little.",
                     "<b>Full-corpus run:</b> yearly positions for all 219 shows 2018-2026 on the within-issue design (about 1,700 show-years, roughly $30-40 with topic coding), after the re-transcription chain finishes (about 4 December) so the host-only column comes from the same pass.",
-                    "<b>Validation still to add:</b> an independent second coder on the same 200 pairs; a second ruler (House speech, candidate debates or platforms) to test bridging; a cross-vendor judge once a key is available.",
+                    "<b>Validation still to add:</b> an independent second coder on the same 200 pairs; a refit of the shows on the senator-guest ruler of 4.10 to test bridging against floor speech; a cross-vendor judge once a key is available.",
                     "<b>Papers:</b> a methods paper (pairwise + fixed ruler + within-issue design, with the validation package and the with/without-anchor figure as the motivating case) and the substantive paper, which keeps the direction score for audiences and uses the anchored scale for units and change over time.",
                     "<b>For the paper:</b> describe the measure as a strong ordinal scale with a known reference; report the within-party limit from the senator result; report the +0.15 shift only if it survives the full corpus and a survivorship check."])]
 
@@ -362,7 +409,7 @@ story += [P("Appendix B. Files and runs", H1),
 
 def footer(canvas, doc):
     canvas.saveState(); canvas.setFont("Helvetica", 8); canvas.setFillColor(colors.HexColor("#666666"))
-    canvas.drawRightString(letter[0] - 0.9 * inch, 0.6 * inch, f"Pairwise ideology scale: methods memo v2, 2 Dec 2026. Page {doc.page}")
+    canvas.drawRightString(letter[0] - 0.9 * inch, 0.6 * inch, f"Pairwise ideology scale: methods memo v3, 11 Dec 2026. Page {doc.page}")
     canvas.restoreState()
 
 
