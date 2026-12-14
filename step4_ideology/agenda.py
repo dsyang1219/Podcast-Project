@@ -415,32 +415,77 @@ def cmd_shares(args):
 
 # ----------------------------------------------------------------------------- dsl
 def cmd_dsl(args):
-    """Design-based supervised learning (Egami, Hinck, Stewart & Wei 2023) with the LLM label as the predictor: for each code k,
-    Y_i = 1[gold_i == k], Yhat_i = 1[llm_i == k]; the corrected share is mean(Yhat) + mean over the gold sample of (Y - Yhat), with
-    its sampling variance from the gold residuals (simple random sample, so pi_i = n_gold / N)."""
+    """Validation against the hand-coded gold sample and design-based supervised learning (Egami, Hinck, Stewart & Wei 2023)
+    with the LLM label as the predictor: for each code k, Y_i = 1[gold_i == k], Yhat_i = 1[llm_i == k]; the corrected share is
+    mean(Yhat) + mean over the gold sample of (Y - Yhat), with its sampling variance from the gold residuals (simple random
+    sample, so pi_i = n_gold / N). Two gold columns: gold_primary (blind first pass) and gold_final (adjudicated second pass in
+    which the coder saw the three model codes on the disagreements and kept or changed her call). Agreement is reported at the
+    fine level (28 codes) and at the five-group level (GROUPS)."""
     from sklearn.metrics import cohen_kappa_score
     d = load_codes()
     g = pd.read_csv(OUT / "gold_sheet.csv", dtype=str)
     g = g[g.gold_primary.fillna("").str.strip() != ""]
     if g.empty: print("gold sheet has no codes yet"); return
+    if "gold_final" not in g: g["gold_final"] = g.gold_primary
+    g["gold_final"] = g.gold_final.fillna(g.gold_primary)
     m = g.merge(d[["chunk_id", "primary", "lean"]], on="chunk_id")
-    m["gold_primary"] = m.gold_primary.str.strip()
-    md = [f"# Agenda codes: validation and corrected shares\n", f"Gold sample: {len(m)} simple-random chunks hand-coded; LLM = gpt-5.4-mini.\n",
-          f"Exact agreement {(m.gold_primary == m.primary).mean():.1%}; Cohen's kappa {cohen_kappa_score(m.gold_primary, m.primary):.2f}.\n"]
-    pg = m.gold_primary.map(lambda k: "policy" if k in pi.CAP else "non-policy"); pl = m.primary.map(lambda k: "policy" if k in pi.CAP else "non-policy")
-    md.append(f"Policy versus non-policy: agreement {(pg == pl).mean():.1%}, kappa {cohen_kappa_score(pg, pl):.2f}.\n")
+    for c in ("gold_primary", "gold_final", "primary"): m[c] = m[c].str.strip()
+    models = {"gpt-5.4-mini (production)": m.primary}
+    mp = OUT / "gold_models_300.csv"
+    if mp.exists():
+        mm = pd.read_csv(mp, dtype=str).set_index("chunk_id").reindex(m.chunk_id)
+        for c in ("gpt-5.4", "gpt-5.5"):
+            if c in mm: models[c] = mm[c].values
+    grp = {k: gname for gname, ks in GROUPS.items() for k in ks}
+    def G(x): return pd.Series(x).map(grp).fillna("other").values
+    def pol(x): return pd.Series(x).map(lambda k: "policy" if k in pi.CAP else "non-policy").values
+    n = len(m); changed = (m.gold_primary != m.gold_final).sum()
+    md = [f"# Agenda codes: validation and corrected shares\n",
+          f"Gold sample: {n} simple-random chunks from the frozen 152,152-chunk sample, hand-coded blind (gold_primary), then adjudicated "
+          f"(gold_final): on the {changed} segments where the blind code differed from the model majority the coder saw the three model codes "
+          f"and kept or changed her call. Production labels are gpt-5.4-mini; gpt-5.4 and gpt-5.5 coded the same {n} segments with the same prompt.\n",
+          "## Agreement with the coder\n",
+          "| model | gold | exact | kappa (28 codes) | kappa (5 groups) | kappa (policy vs non) |", "|---|---|---|---|---|---|"]
+    for name, lab in models.items():
+        for gcol in ("gold_primary", "gold_final"):
+            y = m[gcol].values
+            md.append(f"| {name} | {'blind' if gcol == 'gold_primary' else 'adjudicated'} | {(y == lab).mean():.1%} | "
+                      f"{cohen_kappa_score(y, lab):.2f} | {cohen_kappa_score(G(y), G(lab)):.2f} | {cohen_kappa_score(pol(y), pol(lab)):.2f} |")
+    names = list(models); md.append("\nBetween models (fine kappa): " + "; ".join(
+        f"{a} vs {b} {cohen_kappa_score(models[a], models[b]):.2f}" for i, a in enumerate(names) for b in names[i + 1:]) + ".\n")
+    md.append(f"Blind vs adjudicated coder: exact {(m.gold_primary == m.gold_final).mean():.1%}, kappa {cohen_kappa_score(m.gold_primary, m.gold_final):.2f}; "
+              f"group kappa {cohen_kappa_score(G(m.gold_primary), G(m.gold_final)):.2f}.\n")
+    # where did the adjudication go: toward the production model, toward another model, or a fresh code
+    ch = m[m.gold_primary != m.gold_final]
+    if len(ch) and "gpt-5.4" in models:
+        allm = pd.DataFrame({k: v for k, v in models.items()}, index=m.index).loc[ch.index]
+        to_mini = (np.asarray(ch.gold_final.tolist(), dtype=object) == allm.iloc[:, 0].to_numpy(dtype=object)).mean()
+        to_any = (allm.to_numpy(dtype=object) == np.asarray(ch.gold_final.tolist(), dtype=object)[:, None]).any(axis=1).mean()
+        md.append(f"Of the {len(ch)} changed codes, {to_mini:.0%} moved to the production model's code and {to_any:.0%} to a code one of the three models gave; "
+                  f"the rest are fresh codes.\n")
+    md.append("## Per code, adjudicated gold, production model\n")
     md.append("| code | topic | gold n | precision | recall | naive share | DSL share | se |\n|---|---|---|---|---|---|---|---|")
-    N = len(d); n = len(m)
+    N = len(d)
     for k in CODEBOOK:
-        Y = (m.gold_primary == k).astype(float); Yh = (m.primary == k).astype(float)
+        Y = (m.gold_final == k).astype(float); Yh = (m.primary == k).astype(float)
         tp = ((Y == 1) & (Yh == 1)).sum()
         prec = tp / max(Yh.sum(), 1); rec = tp / max(Y.sum(), 1)
         naive = (d.primary == k).mean()
         resid = Y - Yh
         dsl = naive + resid.mean(); se = np.sqrt(resid.var(ddof=1) / n + naive * (1 - naive) / N)
         md.append(f"| {k} | {SHORT[k]} | {int(Y.sum())} | {prec:.2f} | {rec:.2f} | {naive:.1%} | {dsl:.1%} | {se:.1%} |")
+    md.append("\n## Per group, adjudicated gold, production model\n")
+    md.append("| group | gold n | precision | recall | naive share | DSL share | se | blind-gold DSL share |\n|---|---|---|---|---|---|---|---|")
+    gd = G(d.primary.values); gm = G(m.primary.values); gy = G(m.gold_final.values); gb = G(m.gold_primary.values)
+    for gname in GROUPS:
+        Y = (gy == gname).astype(float); Yh = (gm == gname).astype(float); Yb = (gb == gname).astype(float)
+        tp = ((Y == 1) & (Yh == 1)).sum(); prec = tp / max(Yh.sum(), 1); rec = tp / max(Y.sum(), 1)
+        naive = (gd == gname).mean(); resid = Y - Yh
+        dsl = naive + resid.mean(); se = np.sqrt(resid.var(ddof=1) / n + naive * (1 - naive) / N)
+        dslb = naive + (Yb - Yh).mean()
+        md.append(f"| {gname} | {int(Y.sum())} | {prec:.2f} | {rec:.2f} | {naive:.1%} | {dsl:.1%} | {se:.1%} | {dslb:.1%} |")
     (ROOT / "results/agenda_validation.md").write_text("\n".join(md) + "\n")
-    print("\n".join(md[:4]))
+    print("\n".join(md))
 
 
 def main():
