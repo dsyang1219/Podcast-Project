@@ -104,6 +104,11 @@ story += [P("Summary", H1),
             "their own guest speech, cut into passages and scored on the same ruler, recovers their roll-call positions at least as well as their floor speeches do "
             "(Spearman 0.88 against 0.85 on the 47 well-measured senators, slopes 1.09 and 0.98), with no systematic difference in distance from the centre between the two venues. "
             "The full-corpus run (1,053 show-years, 2018-2026) is complete and reported separately in results/pairwise_full_report.pdf; the numbers in sections 4.1-4.9 remain the sandbox results they were."),
+          P("<b>New in version 4.</b> A coverage agenda for the whole corpus (section 4.11): every chunk of the random sample behind the scoring is coded to the CAP topics plus six "
+            "non-policy codes found by an embedding discovery step. Policy topics take 57% of sampled content, elections and scandals 17%, politics without a policy domain 11%. The agenda is "
+            "nearly orthogonal to position, differs by side in culture, immigration and media criticism (right) and elections, scandals and government machinery (left), and explains none of the "
+            "one-sidedness link to audience attitudes; it does predict audience education. A 300-chunk blind validation gives kappa 0.5; the same chunks adjudicated with the model labels in view "
+            "give 0.76-0.84, which places Penn's Media Bias Detector's 86.5% topic accuracy, obtained under that anchored protocol, in context."),
           P("Two findings about the measure itself matter for the paper. First, speech is a weak within-party signal: the scale orders Democrats "
             "from Republicans cleanly but orders senators within a party poorly (0.17-0.39), so the measure is a strong ordinal scale with a known "
             "reference, not an interval scale within a party. Second, a passage-based measure captures the positions voiced on a show, including guests "
@@ -347,6 +352,58 @@ story += [P("4.10 Senators as podcast guests: the same people in two venues", H2
                     "Code: step4_ideology/senators_on_podcasts.py (inventory, verify, passages, compare, fit) and fig_senators.py; table in results/senators_on_podcasts.md; positions in "
                     "data/output/pairwise/full/senators_podcast_vs_floor.csv. Total cost of the check $3.45."])]
 
+# ------------------------------------------------------------------ 4.11 coverage agenda
+story += [P("4.11 What the shows talk about: a coverage agenda and its validation", H2),
+          P("The pairwise scale is built from passages selected for taking a position, so it says nothing about how much of a show is argument at all. To measure what a show spends its "
+            "time on I coded the frozen random chunk sample behind the ideology scoring (152,152 chunks of about 750 characters, 40 per show-quarter round-robin across episodes, 219 shows, "
+            "1,087 show-years, 2018-2026) into the same Comparative Agendas Project major topics the within-issue design uses, plus six non-policy codes. Rather than impose the non-policy "
+            "codes, a discovery step found them: all chunks were embedded (all-mpnet-base-v2), clustered into 100 groups, and each cluster was named and mapped to CAP by the coder model. "
+            "Seventy-one clusters fit a CAP topic, 21 partly, and 8 (8% of chunks) had no home in a legislative codebook: general politics without a policy domain (P: character and conduct "
+            "of politicians, polarization, Trump as a figure), media criticism (M), entertainment and religion as subject (E), banter and personal life (B), ads and housekeeping (A), other (X). "
+            "One code per chunk, the topic that takes most of the segment; gpt-5.4-mini, one call per chunk, about $42. Cost of the discovery step: under $1."),
+          P("Validation. 300 simple-random chunks were hand-coded in two passes. In the blind pass I saw only the segment and the codebook, not the show. In the adjudication pass I saw, "
+            "for the 104 segments where my blind code differed from the majority of three models (gpt-5.4-mini, gpt-5.4, gpt-5.5, same prompt), the three model codes, and kept or changed my call. "
+            "The two passes bracket the two validation protocols in the literature: blind coding, and verification of model labels as Penn's Media Bias Detector does for its topics."),
+          table([["model", "gold", "exact", "kappa, 28 codes", "kappa, 5 groups", "kappa, policy vs non"],
+                 ["gpt-5.4-mini (production)", "blind", "54%", "0.51", "0.53", "0.50"],
+                 ["gpt-5.4-mini (production)", "adjudicated", "77%", "0.76", "0.75", "0.71"],
+                 ["gpt-5.4", "blind", "58%", "0.54", "0.59", "0.59"],
+                 ["gpt-5.4", "adjudicated", "85%", "0.84", "0.86", "0.83"],
+                 ["gpt-5.5", "blind", "53%", "0.49", "0.53", "0.52"],
+                 ["gpt-5.5", "adjudicated", "85%", "0.84", "0.86", "0.82"]], widths=[1.9 * inch, 1.0 * inch, 0.7 * inch, 1.1 * inch, 1.1 * inch, 1.3 * inch]),
+          Spacer(1, 6),
+          *bullets(["Every one of the 104 changed codes moved to a code one of the three models had given, three in four to the production model's own code. The adjudicated figures are therefore "
+                    "anchored, and the blind kappa of about 0.5 is the honest headline; the gap between the two rows (0.51 to 0.76) is the size of the anchoring effect under this protocol.",
+                    "The disagreements are boundary cases, not errors of fact: my blind pass used general politics, banter and ads more often than the models (P 18% of segments against 12%), "
+                    "the models used elections more (13% against 5%). The five-group kappa is no higher than the fine kappa, so the boundaries at issue run between groups (policy versus general politics), not within them.",
+                    "The models agree with one another at kappa 0.68-0.78, about where each agrees with the adjudicated gold, and the larger models beat the production model by 0.03 (blind) to 0.08 (adjudicated). "
+                    "A prompt that states the general-politics boundary explicitly and shows the neighbouring chunks lifts the production model's blind kappa from 0.43 to 0.52 on a 200-chunk unit test (cost $0.10); recoding the corpus that way would cost about $100.",
+                    "Design-based correction (Egami, Hinck, Stewart and Wei 2023) with the model label as the predictor and the adjudicated gold moves the five group shares by one to four points "
+                    "(policy 58.0 to 54.4%, entertainment and personal 5.3 to 8.0%), with standard errors of 1-2 points; the naive shares stand for the group-level analyses."]),
+          P("Results. Pooled over show-years, policy topics take 57% of sampled content, elections and scandals 17%, politics without a policy domain 11%, entertainment and personal talk 5%, "
+            "ads and housekeeping 10%. International affairs is the largest single topic (11.5%), ahead of elections (11.7% of chunks, concentrated in a few shows). Against the pairwise "
+            "position the agenda is nearly orthogonal (Spearman with position within 0.15 for every group; immigration share +0.20); concentration of the agenda falls with distance from the "
+            "midpoint (-0.23), so the extreme shows are the broad ones. By side, conservative shows give more to culture (+3.9 points, p .007), media criticism (+1.2, .008), immigration (+1.1, .006) "
+            "and education (+1.0, <.001); liberal shows give more to elections and scandals (+4.2, .007) and to the machinery of government (+2.0, .004)."),
+          img("agenda_left_right.png", 5.6 * inch),
+          P("Conservative minus liberal coverage share by topic, show means over years, 95% intervals.", SM),
+          P("Audience. Joined to the pooled Kettering listener match (1,200 listeners, 63 shows), no agenda share predicts election distrust or institutional cynicism once one-sidedness is in the "
+            "model, and the one-sidedness coefficients are unchanged (+0.29 to +0.36) under every agenda control; the scandal share alone predicts distrust (+0.26, p .03) and falls to +0.07 "
+            "net of one-sidedness. Education is the exception: a show's elections-and-scandals share predicts a more educated audience (+0.22 per corpus SD, p .01) and its politics-without-policy "
+            "and media-criticism shares a less educated one (-0.16, p .03 and .01). The address-to-education link of the main paper survives both (-0.21 to -0.14, p .03). What a show covers is "
+            "a composition fact about its audience, not a channel to the attitudes the paper studies."),
+          P("Comparison with Penn's Media Bias Detector (Haider et al. 2025). Both pipelines put an LLM topic label on every unit of a media corpus and check it against humans. The differences are "
+            "the unit (homepage articles with headline against 750-character transcript chunks, which lack a headline and often a topic sentence), the codebook (36 topics in 8 categories built for news "
+            "against CAP, which travels to legislative speech and to the published literature on agendas), the sample (a corpus-wide random sample here against the top 20 homepage slots there), and "
+            "the validation protocol: Penn's research assistants verify GPT-4o-mini's topic label on a topic-balanced sample (86.5% accepted on 2,500 articles; lean and tone on 50 articles by three "
+            "annotators who also saw the labels, 73% and 78% agreement; no chance-corrected statistic). Under the matching anchored protocol the two larger models here reach 85% exact and gpt-5.4-mini "
+            "77%; under the blind protocol, which Penn does not report, agreement is 54-58%. Penn's 36 topics crosswalk onto CAP (War and Foreign Policy to 19 and 16; Elections to 20a; Biden and "
+            "Trump Administration, Politician and Democracy to P and 20c; Crime and Guns to 12; the culture and sports topics to E and 23), so the two agendas can be compared at the group level once "
+            "their article-level data are available; the public release is a 20-row sample sheet, and the paper's own summary (politics over half of 2024 homepage articles, horse-race articles "
+            "outnumbering all policy topics combined) stands against a podcast agenda in which policy topics take 57% of content and elections 12%."),
+          P("Files: step4_ideology/agenda.py (embed, cluster, name, code, sheet, shares, dsl), agenda_unit_test.py; results/agenda_discovery.md, agenda.md, agenda_validation.md, agenda_audience.md; "
+            "data/output/agenda/ (codes.jsonl, gold_sheet.csv, show_year_shares*.csv, codebook.md); coding and adjudication pages in data/output/agenda/app/.", SM)]
+
 # ------------------------------------------------------------------ limitations
 story += [P("5. Limitations", H1),
           *bullets(["<b>Within-party resolution is weak.</b> Speech separates the parties well and orders senators within a party poorly. Claims about distances between two shows on the same side should be made cautiously and with the standard errors.",
@@ -356,7 +413,8 @@ story += [P("5. Limitations", H1),
                     "<b>External text.</b> The anchors are Senate speech, outside the podcast corpus. The paper's within-corpus analyses do not need them; they matter for the NOMINATE units and the cross-period claim. The 74 senators scored from their own podcast appearances (4.10) are an in-corpus anchor set with the same roll-call reference.",
                     "<b>One judge model, one vendor.</b> Robust across OpenAI models and prompts; not yet checked against another vendor.",
                     "<b>Not a predictor of audiences.</b> The rubric's direction score predicts listener partisanship better; this scale is for units, reference and change over time.",
-                    "<b>Sections 4.1-4.9 are sandbox numbers.</b> The full-corpus run (1,053 show-years) is reported in results/pairwise_full_report.pdf; section 4.10 uses the full corpus."])]
+                    "<b>Sections 4.1-4.9 are sandbox numbers.</b> The full-corpus run (1,053 show-years) is reported in results/pairwise_full_report.pdf; sections 4.10 and 4.11 use the full corpus.",
+                    "<b>The coverage agenda has moderate blind reliability.</b> Kappa 0.5 at the chunk level against one coder; the group shares are stable under the design-based correction, and the show-level shares average hundreds of chunks, but fine topic shares for a single show-year should be read with the per-code precision and recall in results/agenda_validation.md."])]
 
 # ------------------------------------------------------------------ decisions
 story += [P("6. Decisions and next steps", H1),
@@ -399,17 +457,18 @@ story += [P("Appendix B. Files and runs", H1),
                  ["with/without anchor comparison", "step4_ideology/anchoring_matters.py, anchoring_memo.py; results/pairwise_anchoring_matters.md/.pdf; figures/pairwise_anchoring_*.png"],
                  ["measurement models", "step4_ideology/bt_models.py; results/pairwise_bt_models.md; results/pairwise/positions_davidson.csv"],
                  ["within-issue design", "step4_ideology/pairwise_issue.py, run_pairwise_issue.sh; results/pairwise_issue.md; results/pairwise/positions_issue.csv; data/output/pairwise/issue/"],
+                 ["coverage agenda (4.11)", "step4_ideology/agenda.py, agenda_unit_test.py; step7_audience/9_education_probes/agenda_audience.py; results/agenda*.md; data/output/agenda/"],
                  ["reports", "results/pairwise_pilot.md, pairwise_anchored.md, pairwise_ruler.md, pairwise_ruler_host.md"],
                  ["positions", "results/pairwise/positions_{pilot,anchored,ruler,ruler_host}.csv (show_id, theta, se, z, nominate_scale, period)"],
                  ["raw LLM outputs (not in git)", "data/output/pairwise/{breakdowns.jsonl, comparisons*.jsonl, host/, variants/, human/}"],
                  ["external sources", "Voteview HSall_members.csv; govinfo CREC MODS + granule HTML, cached under data/external/crec/"],
-                 ["cost", "pilot $2.66; anchors +$2.90; ruler +$0.90; host-only +$3.80; variants +$9.40; within-issue +$3.60; total about $24"]],
+                 ["cost", "pilot $2.66; anchors +$2.90; ruler +$0.90; host-only +$3.80; variants +$9.40; within-issue +$3.60; total about $24; coverage agenda +$42 coding, +$1 discovery and validation"]],
                 widths=[2.6 * inch, 4.0 * inch])]
 
 
 def footer(canvas, doc):
     canvas.saveState(); canvas.setFont("Helvetica", 8); canvas.setFillColor(colors.HexColor("#666666"))
-    canvas.drawRightString(letter[0] - 0.9 * inch, 0.6 * inch, f"Pairwise ideology scale: methods memo v3, 11 Dec 2026. Page {doc.page}")
+    canvas.drawRightString(letter[0] - 0.9 * inch, 0.6 * inch, f"Pairwise ideology scale: methods memo v4, 14 Dec 2026. Page {doc.page}")
     canvas.restoreState()
 
 
