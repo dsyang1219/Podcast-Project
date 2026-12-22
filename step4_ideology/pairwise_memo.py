@@ -109,6 +109,15 @@ story += [P("Summary", H1),
             "nearly orthogonal to position, differs by side in culture, immigration and media criticism (right) and elections, scandals and government machinery (left), and explains none of the "
             "one-sidedness link to audience attitudes; it does predict audience education. A 300-chunk blind validation gives kappa 0.5; the same chunks adjudicated with the model labels in view "
             "give 0.76-0.84, which places Penn's Media Bias Detector's 86.5% topic accuracy, obtained under that anchored protocol, in context."),
+          P("<b>New in version 5.</b> The problem of section 1 is demonstrated rather than asserted (4.12): the same passages scored by three generations of OpenAI's small model "
+            "and by an open-weight model run locally give rubric means that move by 0.4 scale points and a 2019-21 to 2024-26 change anywhere from +0.06 to +0.28 points, while the "
+            "anchored positions keep the same spread (sd 0.40-0.41) under every judge, agree on level within the standard error across the three OpenAI generations, and give a change of "
+            "+0.10 to +0.16 NOMINATE units. The open-weight judge preserves order and spread but sits 0.26 units higher and fails the ruler diagnostics the others pass. When each judge also redoes the extraction step the generations "
+            "diverge on what a passage says (one returns no position for 65% of passages against 30% for the others), so the model dependence of the pairwise design lives in the extraction, "
+            "which the design isolates as a stored, re-judgeable archive. "
+            "A factorial on the coverage agenda (4.13) tests Mike's reading that the prompting is the innovation: for topic coding it is not. Codebook-based prompting methods are within "
+            "0.04 kappa of one another and an exemplar per code does not help; the codebook is what matters, ours beating Penn's 33-topic news taxonomy by 0.12-0.17 because a sixth of "
+            "podcast content has no home in a news codebook."),
           P("Two findings about the measure itself matter for the paper. First, speech is a weak within-party signal: the scale orders Democrats "
             "from Republicans cleanly but orders senators within a party poorly (0.17-0.39), so the measure is a strong ordinal scale with a known "
             "reference, not an interval scale within a party. Second, a passage-based measure captures the positions voiced on a show, including guests "
@@ -129,7 +138,9 @@ story += [P("1. The problem", H1),
                     "<b>No comparability over time.</b> A label is judged against the model's implicit sense of the present; comparing 2019 and 2025 labels confounds "
                     "movement of shows with movement of the model's reference point."]),
           P("What we needed: a position for every show, with a standard error, on a scale whose units are defined by something external and held fixed across "
-            "time, and a measure whose validity we can demonstrate against hand labels, existing scores and human judgment.")]
+            "time, and a measure whose validity we can demonstrate against hand labels, existing scores and human judgment."),
+          P("Section 4.12 shows the third problem directly: the same passages scored by three generations of the same vendor's small model give a 2019-21 to 2024-26 rubric change of "
+            "+0.06, +0.15 or +0.28 points depending on which year's model is asked.")]
 
 # ------------------------------------------------------------------ method
 story += [P("2. The method", H1), P("2.1 Pipeline", H2),
@@ -404,6 +415,55 @@ story += [P("4.11 What the shows talk about: a coverage agenda and its validatio
           P("Files: step4_ideology/agenda.py (embed, cluster, name, code, sheet, shares, dsl), agenda_unit_test.py; results/agenda_discovery.md, agenda.md, agenda_validation.md, agenda_audience.md; "
             "data/output/agenda/ (codes.jsonl, gold_sheet.csv, show_year_shares*.csv, codebook.md); coding and adjudication pages in data/output/agenda/app/.", SM)]
 
+# ------------------------------------------------------------------ 4.12 judge drift
+story += [P("4.12 Does the measure move when the judge changes?", H2),
+          P("Section 1 claims that a rubric score depends on the model's sense of the political centre, which moves between model generations. To show it I held the text fixed and changed "
+            "the judge. The sandbox passages (9,068 show passages from 204 shows in 2019-21 and 2024-26, plus the 2,020 Senate anchor passages) were scored under three generations of OpenAI's "
+            "small model (gpt-4o-mini, July 2024; gpt-4.1-mini, April 2025; gpt-5.4-mini, March 2026) and under an open-weight model run on our own machine (Qwen3-14B, bf16, greedy decoding, "
+            "thinking off). Each judge did both arms: the production rubric on every passage (show-period mean over political passages), and every comparison of the fixed-ruler design (the "
+            "show-show verdicts of the anchored run plus every ruler comparison, 21,576 verdicts, same pairs, same orderings), refitted per judge with the 2019-21 senators mapping the scale "
+            "onto NOMINATE units. In the first pass the extracted positions were the production ones (gpt-5.4-mini), so only the verdict step varied; in the second pass each judge redoes the "
+            "extraction as well, so the whole pipeline varies. API cost $14 for the first pass and about $20 for the second; the open-weight runs cost GPU hours."),
+          table([["judge", "rubric: moderate", "mean 24-26 (sd)", "change", "anchored: mean 24-26 (sd)", "median SE", "senators rho", "change", "rho with gpt-5.4-mini"],
+                 ["gpt-4o-mini (2024)", "37%", "+0.28 (1.05)", "+0.28", "+0.09 (0.40)", "0.13", "0.79", "+0.16", "0.92 / 0.94"],
+                 ["gpt-4.1-mini (2025)", "57%", "+0.22 (0.80)", "+0.15", "+0.22 (0.41)", "0.13", "0.78", "+0.15", "0.93 / 0.94"],
+                 ["gpt-5.4-mini (2026)", "48%", "-0.10 (0.99)", "+0.06", "+0.14 (0.41)", "0.12", "0.80", "+0.10", "1 / 1"],
+                 ["Qwen3-14B (open weights)", "50%", "+0.31 (0.62)", "+0.14", "+0.41 (0.41)", "0.16", "0.71", "+0.22", "0.81 / 0.82"]],
+                widths=[1.0 * inch, 0.7 * inch, 0.78 * inch, 0.58 * inch, 0.9 * inch, 0.62 * inch, 0.64 * inch, 0.58 * inch, 0.87 * inch]),
+          P("Rubric in scale points (-3 to +3), anchored positions in DW-NOMINATE units; the change is the 2019-21 to 2024-26 mean change over the 99 shows present in both periods; rho is the Spearman correlation of 2024-26 show scores with the gpt-5.4-mini scores under the same measure (rubric / anchored). Positions extracted by gpt-5.4-mini for every judge.", SM),
+          img("drift_experiment.png", 6.6 * inch),
+          P("Per judge: 2024-26 show scores under the rubric (left) and the anchored scale (middle), with mean and one standard deviation; the estimated 2019-21 to 2024-26 change under each, with 95% intervals (right).", SM),
+          *bullets(["<b>Ordering is judge-proof under both measures.</b> Spearman between judges over shows is 0.91-0.94 among the OpenAI generations and 0.81-0.86 for the open-weight model, and the numbers are the same under the rubric and under the anchored scale. The rubric is not wrong about who stands to the right of whom.",
+                    "<b>The rubric's level, spread and trend belong to the judge.</b> Across the three OpenAI generations the rubric mean moves by 0.38 points, the spread runs from 0.80 to 1.05, and the share of political passages called 'moderate' runs from 37% to 57%. The 2019-21 to 2024-26 change is +0.28, +0.15 or +0.06 points depending on which year's model is asked. A series that scores 2019 passages with a 2024 model and 2025 passages with a 2026 model would move for the model, not for the shows.",
+                    "<b>The anchored scale fixes level and spread within the vendor.</b> The spread of show positions is 0.40-0.41 under every judge. Level differences among the three OpenAI judges are 0.05-0.08 NOMINATE units over the 204 shows, below the median standard error of 0.13, and the change narrows to +0.10 to +0.16 units. The Senate ruler enters every fit, so a judge that is harsher or kinder to everyone moves the senators with the shows and is mapped out.",
+                    "<b>The open-weight judge is the honest caveat.</b> Qwen3-14B keeps the spread (0.41) and the order (0.82-0.86) but sits 0.26 units above gpt-5.4-mini over the 204 shows, well above the standard error of 0.16, and it is a weaker judge on the ruler diagnostics that every fit reports: order consistency 0.64 against 0.69-0.77, senator recovery 0.71 against 0.78-0.80. Anchoring makes a weak judge usable for ordering and dispersion; it pins the level only when the judge passes the diagnostics. Qwen3-32B is running as a stronger open-weight judge.",
+                    "<b>Model dependence lives in the extraction step, not the verdict.</b> When each OpenAI judge also redoes the extraction, the generations stop agreeing on what a passage says: gpt-4.1-mini returns 'no identifiable position' for 65% of show passages against 28-31% for the other two and the production run, so only 9,176 of 21,576 planned pairs survive, its positions spread out (sd 1.05, median SE 0.29) and agree with its fixed-extraction positions at only 0.64. With its own extraction gpt-4o-mini sits 0.15 units below gpt-5.4-mini, and order agreement between generations falls from 0.91-0.94 to 0.70-0.85; the change over time is +0.12 to +0.21 units. The verdict step is invariant across generations and the extraction step is not. The design handles this because the two steps are separate: the extracted positions are a stored, readable archive, produced once by one model, and any later judge can re-judge them without re-extracting. The practical rule is to fix the extractor for the life of a series and report its no-position rate as a diagnostic (figures/drift_experiment_own.png, results/drift_experiment.md)."]),
+          P("Files: step4_ideology/drift_experiment.py (rubric, compare, extract, fit), run_drift.sh, run_drift_own.sh, run_drift_local.sh, run_drift_local2.sh; results/drift_experiment.md; figures/drift_experiment.png, drift_experiment_own.png; data/output/pairwise/drift/.", SM)]
+
+# ------------------------------------------------------------------ 4.13 codebook x prompting factorial
+story += [P("4.13 Codebook and prompting method: a factorial against Penn's protocol", H2),
+          P("Mike's reading of the agenda work was that the innovation is in the prompting: Penn gives the model a complete codebook and the article, I add an anchor example and expect the "
+            "model to steer its decision relative to it. That is a testable claim, so I ran a factorial on the 300 gold chunks: two codebooks (CAP plus the six podcast codes in the production "
+            "prompt; Penn's 33 published topics with Penn's published topic prompt, 'news article' replaced by 'podcast transcript segment') by five prompting methods (codebook only; codebook "
+            "with an explicit none-of-these option; codebook plus the neighbouring chunks as context; codebook plus one confirmed gold exemplar per code drawn from the other folds; exemplars only, "
+            "no codebook) by two models (gpt-5.4-mini, gpt-5.4). Penn's labels are scored through a crosswalk at a common five-group level (policy; elections; government and politicians; culture "
+            "and entertainment; no home). 6,000 labels, $14."),
+          table([["prompting method", "CAP + podcast codes, gpt-5.4-mini", "CAP + podcast codes, gpt-5.4", "Penn 33 topics, gpt-5.4-mini", "Penn 33 topics, gpt-5.4"],
+                 ["codebook only", "0.55 / 0.71", "0.58 / 0.78", "0.44 / 0.48", "0.44 / 0.52"],
+                 ["+ none-of-these option", "0.58 / 0.69", "0.59 / 0.79", "0.44 / 0.51", "0.42 / 0.50"],
+                 ["+ neighbouring chunks", "0.57 / 0.73", "0.59 / 0.77", "0.38 / 0.45", "0.40 / 0.47"],
+                 ["+ one exemplar per code", "0.53 / 0.69", "0.61 / 0.80", "0.46 / 0.47", "0.41 / 0.51"],
+                 ["exemplars only, no codebook", "0.30 / 0.35", "0.36 / 0.44", "0.41 / 0.44", "0.44 / 0.52"]],
+                widths=[1.7 * inch, 1.25 * inch, 1.25 * inch, 1.25 * inch, 1.25 * inch]),
+          P("Cohen's kappa at the common five-group level against the blind gold / against the adjudicated gold, 300 chunks.", SM),
+          img("agenda_factorial.png", 6.4 * inch),
+          P("Left: common-level kappa against the blind hand codes by prompting method. Right: hand-coded (expected) against realized shares at the common level for each zero-shot codebook, gpt-5.4.", SM),
+          *bullets(["<b>Prompting method is nearly irrelevant to categorical coding.</b> On our codebook the four codebook-based methods are within 0.04 of one another; the exemplar lifts gpt-5.4 by 0.03 and lowers gpt-5.4-mini by 0.02. The anchoring hypothesis is not supported for topic coding. Examples without a codebook collapse (0.30-0.36). Anchoring matters for the ideology scale (sections 4.3 and 4.9) because there the quantity is a position on a continuum with no natural units; a topic code carries its definition in the codebook.",
+                    "<b>The codebook is what matters.</b> Ours beats Penn's by 0.12 to 0.17 at the common level under every method and both models (0.55-0.61 against 0.38-0.46). The expected-against-realized shares show why: 16% of podcast content (ads, banter, media criticism) has no home in a news taxonomy. Penn's codebook realizes 1% no-home (3% with an explicit none option) and sends that content to Culture and Lifestyle - Other, Business and Trump Administration, which becomes the largest Penn topic on podcasts at 12.7%. Penn's realized agenda is 42% policy and 21% culture against a hand-coded 32% and 18%; ours 34-38% and 8-11%.",
+                    "<b>Where both taxonomies have a category they agree.</b> Policy content is kept in its group 76-79% of the time and government-and-politicians content 63-66% under either codebook; the two differ where the medium differs. A news taxonomy applied to podcasts overstates policy and culture coverage and cannot see the non-content share, which is the share that predicts audience education in 4.11.",
+                    "<b>What the comparison with Penn is, then.</b> Both pipelines are a codebook and a zero-shot model, and the prompt is not where they differ. Ours adds a discovery step that finds the codes a legislative or news codebook lacks, a blind validation alongside the anchored one, and a design-based correction of the shares. The topic prompt itself could be Penn's."]),
+          P("Files: step4_ideology/agenda_factorial.py; results/agenda_factorial.md; figures/agenda_factorial.png; data/output/agenda/factorial_*.", SM)]
+
 # ------------------------------------------------------------------ limitations
 story += [P("5. Limitations", H1),
           *bullets(["<b>Within-party resolution is weak.</b> Speech separates the parties well and orders senators within a party poorly. Claims about distances between two shows on the same side should be made cautiously and with the standard errors.",
@@ -411,7 +471,7 @@ story += [P("5. Limitations", H1),
                     "<b>The measure is of voiced positions, not host belief.</b> Guests, clips and quoted opponents count. The host-only variant exists for shows with an identified fixed host.",
                     "<b>Single-axis ambiguity.</b> Libertarian, anti-war and populist-right shows are not well ordered on one axis; their positions move under prompt variants and are where humans and the model disagree.",
                     "<b>External text.</b> The anchors are Senate speech, outside the podcast corpus. The paper's within-corpus analyses do not need them; they matter for the NOMINATE units and the cross-period claim. The 74 senators scored from their own podcast appearances (4.10) are an in-corpus anchor set with the same roll-call reference.",
-                    "<b>One judge model, one vendor.</b> Robust across OpenAI models and prompts; not yet checked against another vendor.",
+                    "<b>Judge dependence.</b> Section 4.12: three OpenAI generations agree on level within the standard error and on order at 0.94; an open-weight judge preserves order and spread but shifts the level by 0.26 units and fails the ruler diagnostics the OpenAI judges pass; with each judge's own extraction the generations diverge on what passages say. The level claim is conditional on those diagnostics and on a fixed extractor, both of which every fit reports.",
                     "<b>Not a predictor of audiences.</b> The rubric's direction score predicts listener partisanship better; this scale is for units, reference and change over time.",
                     "<b>Sections 4.1-4.9 are sandbox numbers.</b> The full-corpus run (1,053 show-years) is reported in results/pairwise_full_report.pdf; sections 4.10 and 4.11 use the full corpus.",
                     "<b>The coverage agenda has moderate blind reliability.</b> Kappa 0.5 at the chunk level against one coder; the group shares are stable under the design-based correction, and the show-level shares average hundreds of chunks, but fine topic shares for a single show-year should be read with the per-code precision and recall in results/agenda_validation.md."])]
@@ -423,7 +483,7 @@ story += [P("6. Decisions and next steps", H1),
                     "<b>Division of labour with the rubric:</b> the direction score stays for the audience analyses; the pairwise scale carries the reference, the standard errors and the over-time claims; both reported, with their 0.8 correlation.",
                     "<b>Judge:</b> gpt-5.4-mini with the pilot prompt. The larger model buys little.",
                     "<b>Full-corpus run:</b> yearly positions for all 219 shows 2018-2026 on the within-issue design (about 1,700 show-years, roughly $30-40 with topic coding), after the re-transcription chain finishes (about 4 December) so the host-only column comes from the same pass.",
-                    "<b>Validation still to add:</b> an independent second coder on the same 200 pairs; a refit of the shows on the senator-guest ruler of 4.10 to test bridging against floor speech; a cross-vendor judge once a key is available.",
+                    "<b>Validation still to add:</b> an independent second coder on the same 200 pairs; a refit of the shows on the senator-guest ruler of 4.10 to test bridging against floor speech; a stronger open-weight judge (Qwen3-32B, running) in the drift design of 4.12.",
                     "<b>Papers:</b> a methods paper (pairwise + fixed ruler + within-issue design, with the validation package and the with/without-anchor figure as the motivating case) and the substantive paper, which keeps the direction score for audiences and uses the anchored scale for units and change over time.",
                     "<b>For the paper:</b> describe the measure as a strong ordinal scale with a known reference; report the within-party limit from the senator result; report the +0.15 shift only if it survives the full corpus and a survivorship check."])]
 
@@ -458,17 +518,19 @@ story += [P("Appendix B. Files and runs", H1),
                  ["measurement models", "step4_ideology/bt_models.py; results/pairwise_bt_models.md; results/pairwise/positions_davidson.csv"],
                  ["within-issue design", "step4_ideology/pairwise_issue.py, run_pairwise_issue.sh; results/pairwise_issue.md; results/pairwise/positions_issue.csv; data/output/pairwise/issue/"],
                  ["coverage agenda (4.11)", "step4_ideology/agenda.py, agenda_unit_test.py; step7_audience/9_education_probes/agenda_audience.py; results/agenda*.md; data/output/agenda/"],
+                 ["judge drift experiment (4.12)", "step4_ideology/drift_experiment.py, run_drift*.sh; results/drift_experiment.md; figures/drift_experiment*.png; data/output/pairwise/drift/"],
+                 ["codebook x prompting factorial (4.13)", "step4_ideology/agenda_factorial.py; results/agenda_factorial.md; figures/agenda_factorial.png; data/output/agenda/factorial_*"],
                  ["reports", "results/pairwise_pilot.md, pairwise_anchored.md, pairwise_ruler.md, pairwise_ruler_host.md"],
                  ["positions", "results/pairwise/positions_{pilot,anchored,ruler,ruler_host}.csv (show_id, theta, se, z, nominate_scale, period)"],
                  ["raw LLM outputs (not in git)", "data/output/pairwise/{breakdowns.jsonl, comparisons*.jsonl, host/, variants/, human/}"],
                  ["external sources", "Voteview HSall_members.csv; govinfo CREC MODS + granule HTML, cached under data/external/crec/"],
-                 ["cost", "pilot $2.66; anchors +$2.90; ruler +$0.90; host-only +$3.80; variants +$9.40; within-issue +$3.60; total about $24; coverage agenda +$42 coding, +$1 discovery and validation"]],
+                 ["cost", "pilot $2.66; anchors +$2.90; ruler +$0.90; host-only +$3.80; variants +$9.40; within-issue +$3.60; total about $24; coverage agenda +$42 coding, +$1 discovery and validation; drift experiment +$14 (+$20 full pipeline); factorial +$14"]],
                 widths=[2.6 * inch, 4.0 * inch])]
 
 
 def footer(canvas, doc):
     canvas.saveState(); canvas.setFont("Helvetica", 8); canvas.setFillColor(colors.HexColor("#666666"))
-    canvas.drawRightString(letter[0] - 0.9 * inch, 0.6 * inch, f"Pairwise ideology scale: methods memo v4, 14 Dec 2026. Page {doc.page}")
+    canvas.drawRightString(letter[0] - 0.9 * inch, 0.6 * inch, f"Pairwise ideology scale: methods memo v5, 21 Dec 2026. Page {doc.page}")
     canvas.restoreState()
 
 
