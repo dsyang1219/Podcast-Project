@@ -127,7 +127,7 @@ class LocalBackend:
         if self.tok.pad_token is None: self.tok.pad_token = self.tok.eos_token
         self.m = self._load_shardwise(repo, torch) if shardwise else AutoModelForCausalLM.from_pretrained(repo, dtype=torch.bfloat16, device_map="cuda")
         self.m.eval(); self.torch = torch
-        self.parse_fail = 0
+        self.parse_fail = 0; self.raw = {}           # raw replies, written next to the parsed answer
         print(f"    loaded {repo}: {torch.cuda.memory_allocated() / 2**30:.1f} GiB on the GPU", flush=True)
 
     @staticmethod
@@ -168,12 +168,21 @@ class LocalBackend:
 
     @staticmethod
     def _match(text, values):
-        t = text.strip().strip('"\'.`*').lower()
+        """Allowed value named by the reply. A JSON reply ({"answer": "B"}) is read as JSON; otherwise the reply must start with a value or
+        contain it as a whole word. Substring matching is not used: it read {"answer": "B"} as A, because "answer" contains an a."""
+        import re
+        t = text.strip()
+        if t.startswith("```"): t = t.strip("`").removeprefix("json").strip()
+        if t.startswith("{"):
+            try:
+                obj = json.loads(t[: t.index("}") + 1]); t = str(next(iter(obj.values()))) if obj else ""
+            except Exception: pass
+        t = t.strip().strip('"\'.`*').lower()
         if not t: return None
-        for v in sorted(values, key=len, reverse=True):       # longest first: "moderately_liberal" before "moderate"
-            if t.startswith(v.lower()): return v
+        for v in sorted(values, key=len, reverse=True):       # longest first: "moderately_liberal" before "moderate"; whole word only
+            if re.match(re.escape(v.lower()) + r"(?![a-z_])", t): return v
         for v in sorted(values, key=len, reverse=True):
-            if v.lower() in t: return v
+            if re.search(r"(?<![a-z_])" + re.escape(v.lower()) + r"(?![a-z_])", t): return v
         return None
 
     def ask_many(self, items, workers=None):
@@ -189,7 +198,7 @@ class LocalBackend:
             for i, txt in zip(idx, dec):
                 ans = self._match(txt, items[i][4])
                 if ans is None: self.parse_fail += 1
-                out[items[i][0]] = ans
+                out[items[i][0]] = ans; self.raw[items[i][0]] = txt
             if (s // self.batch) % 50 == 0: print(f"    {s + len(idx):,}/{len(items):,}  parse failures {self.parse_fail}", flush=True)
         return out
 
@@ -274,7 +283,9 @@ def cmd_rubric(args):
         ide = be.ask_many(items, args.workers) if items else {}
         for r in part.itertuples():
             if pol.get(r.chunk_id) is None: continue
-            f.write(json.dumps({"chunk_id": r.chunk_id, "period": r.period, "show_id": r.show_id, "politics": pol[r.chunk_id], "ideology": ide.get(r.chunk_id, ""), "model": args.model}) + "\n")
+            rec = {"chunk_id": r.chunk_id, "period": r.period, "show_id": r.show_id, "politics": pol[r.chunk_id], "ideology": ide.get(r.chunk_id, ""), "model": args.model}
+            if getattr(be, "raw", None): rec["raw_politics"] = be.raw.get(r.chunk_id)
+            f.write(json.dumps(rec) + "\n")
         f.flush()
         print(f"  {min(s + args.chunk, len(P)):,}/{len(P):,}  {(time.monotonic() - t0) / 60:.1f} min  ~${be.cost():.2f}  errors {_errors['n']}", flush=True)
 
@@ -319,6 +330,7 @@ def cmd_compare(args):
             a = ans.get(d["pair_id"])
             if a is None: continue
             rec = {k: v for k, v in d.items() if k not in ("pa", "pb", "answer")}; rec["answer"] = a; rec["model"] = args.model
+            if getattr(be, "raw", None): rec["raw"] = be.raw.get(d["pair_id"])
             f.write(json.dumps(rec) + "\n")
         f.flush()
         print(f"  {min(s + args.chunk, len(plan)):,}/{len(plan):,}  {(time.monotonic() - t0) / 60:.1f} min  ~${be.cost():.2f}  errors {_errors['n']}", flush=True)
@@ -398,7 +410,8 @@ def cmd_fit(args):
         for a_ in names:
             for b_ in names:
                 x = dic[a_][dic[a_].period == period].set_index("show_id")[col]; y = dic[b_][dic[b_].period == period].set_index("show_id")[col]
-                j = pd.concat([x, y], axis=1, keys=["x", "y"]).dropna(); M.loc[a_, b_] = spearmanr(j.x, j.y).statistic if len(j) > 5 else np.nan
+                j = pd.concat([x, y], axis=1, keys=["x", "y"]).dropna(); j = j[~j.index.str.startswith("SEN:")]      # shows only; the senators are the ruler
+                M.loc[a_, b_] = spearmanr(j.x, j.y).statistic if len(j) > 5 else np.nan
         return M
     md = ["# Does the measure move when the model changes?\n",
           "Same sandbox passages, same extracted positions, same comparison pairs; only the judge model changes. Rubric arm: the production two-stage 7-point rubric "
@@ -472,13 +485,13 @@ def cmd_fit(args):
     (ROOT / "results/drift_experiment.md").write_text("\n".join(md) + "\n")
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
     short = {"gpt-4o-mini-2024-07-18": "gpt-4o-mini\n(2024)", "gpt-4.1-mini-2025-04-14": "gpt-4.1-mini\n(2025)", "gpt-5.4-mini-2026-03-17": "gpt-5.4-mini\n(2026)",
-             "Qwen_Qwen3-32B": "Qwen3-32B\n(open, 2025)", "Qwen_Qwen3-14B": "Qwen3-14B\n(open, 2025)", "gpt-5.5-2026-04-23": "gpt-5.5\n(2026)"}
+             "Qwen_Qwen3-32B": "Qwen3-32B\n(open)", "Qwen_Qwen3-14B": "Qwen3-14B\n(open)", "gpt-5.5-2026-04-23": "gpt-5.5\n(2026)"}
     ms = [m for m in models if m in R and m in PW]
     rng = np.random.default_rng(0)
 
     def strip(a, dic, col, title, ylab, ms):
         allv = np.concatenate([dic[m][(dic[m].period == "P2") & ~dic[m].show_id.str.startswith("SEN:")][col].values for m in ms])
-        ylo, yhi = np.percentile(allv, 0.5) - 0.3, np.percentile(allv, 99.5) + 0.3     # a show with almost no surviving pairs can sit far outside; clip and mark it
+        ylo, yhi = np.percentile(allv, 0.5) - 1.0, np.percentile(allv, 99.5) + 1.0     # a show with almost no surviving pairs can sit far outside; clip and mark it
         for i, m in enumerate(ms):
             d = dic[m][dic[m].period == "P2"]
             if col == "nominate_scale": d = d[~d.show_id.str.startswith("SEN:")]
@@ -489,8 +502,8 @@ def cmd_fit(args):
             a.hlines(y.mean(), i - 0.3, i + 0.3, color="#c8601a", lw=2.2)
             a.vlines(i + 0.3, y.mean() - y.std(), y.mean() + y.std(), color="#c8601a", lw=1.2)
             yc = np.clip(y, ylo, yhi)
-            a.text(i, yc.min() - 0.15 * (yc.max() - yc.min()), f"mean {y.mean():+.2f}\nsd {y.std():.2f}", ha="center", va="top", fontsize=8, color="#c8601a")
-        a.set_xticks(range(len(ms))); a.set_xticklabels([short.get(m, m) for m in ms], fontsize=8.5); a.set_title(title, fontsize=10, loc="left"); a.set_ylabel(ylab, fontsize=8.5)
+            a.text(i, yc.min() - (0.12 + 0.1 * (i % 2)) * (yc.max() - yc.min()), f"mean {y.mean():+.2f}\nsd {y.std():.2f}", ha="center", va="top", fontsize=7.5, color="#c8601a")
+        a.set_xticks(range(len(ms))); a.set_xticklabels([short.get(m, m) for m in ms], fontsize=7.5); a.set_title(title, fontsize=10, loc="left"); a.set_ylabel(ylab, fontsize=8.5)
         a.axhline(0, color="#bbb", lw=0.8, zorder=0); a.spines[["top", "right"]].set_visible(False)
         lo, hi = max(allv.min(), ylo), min(allv.max(), yhi)
         a.set_ylim(lo - 0.35 * (hi - lo), hi + 0.05 * (hi - lo))
@@ -507,12 +520,12 @@ def cmd_fit(args):
         xs = np.arange(len(ms)); w = 0.8 / len(series)
         for k, (lab, colr, vals) in enumerate(series):
             a.bar(xs - 0.4 + w * (k + 0.5), [vals.get(m, (np.nan, 0))[0] for m in ms], w, yerr=[vals.get(m, (np.nan, 0))[1] for m in ms], color=colr, capsize=3, label=lab)
-        a.set_xticks(xs); a.set_xticklabels([short.get(m, m) for m in ms], fontsize=8.5); a.axhline(0, color="#bbb", lw=0.8)
+        a.set_xticks(xs); a.set_xticklabels([short.get(m, m) for m in ms], fontsize=7.5); a.axhline(0, color="#bbb", lw=0.8)
         a.set_title("Estimated shift, 2019-21 to 2024-26", fontsize=10, loc="left"); a.legend(fontsize=7.5, frameon=False, loc="upper right"); a.spines[["top", "right"]].set_visible(False)
 
     rub = {m: ci(R[m].pivot(index="show_id", columns="period", values="mean").dropna().eval("P2 - P1")) for m in R}
     pw_ = {m: ci(shift(PW[m])) for m in PW}; own_ = {m: ci(shift(PWO[m])) for m in PWO}
-    fig, ax = plt.subplots(1, 3, figsize=(12.5, 4.3), gridspec_kw={"width_ratios": [1, 1, 0.9]})
+    fig, ax = plt.subplots(1, 3, figsize=(3.0 + 2.1 * len(ms), 4.5), gridspec_kw={"width_ratios": [1, 1, 0.9]})
     strip(ax[0], R, "mean", "Rubric: show means, 2024-26", "mean 7-point score (-3 liberal to +3 conservative)", ms)
     strip(ax[1], PW, "nominate_scale", "Anchored pairwise: show positions, 2024-26", "DW-NOMINATE units", ms)
     bars(ax[2], ms, [("rubric (scale points)", "#8a8a8a", rub), ("anchored (NOMINATE units)", "#1f4e79", pw_)])
