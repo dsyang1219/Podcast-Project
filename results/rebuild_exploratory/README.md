@@ -8,4 +8,4 @@ code_reviews_local.py + reviews_belief_rebuild.py). Full per-row CSVs are under 
 - moderation.md: address x one-sidedness (amplifier), 8 moderators of the address slope, address x education on every item.
 - attention_slopes.md: address slope within attention terciles.
 - pew_w118.md: 32 Pew W118 podcast belief and behaviour items.
-- reviews_belief.md: belief and behaviour language in Apple reviews (added when the local coder finishes).
+- reviews_belief.md: belief and behaviour language in Apple reviews (10,014 reviews coded locally, 116 shows): listener-directed address predicts more "changed my mind" reviews net of one-sidedness; all-speech address predicts fewer "I learned" reviews; "tells the truth others hide" and "did something" follow one-sidedness, not address.
