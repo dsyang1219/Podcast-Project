@@ -1,5 +1,5 @@
 """Code every Apple Podcasts review with the belief/behaviour codebook (step7_audience/7_reviews/prompts/belief.md)
-using the local Qwen3-32B judge of the rebuild (no paid API). Resumable; one JSON answer per review.
+using the local Qwen3-32B judge of the rebuild (no paid API). Reviews of >= 15 words, at most 120 per show (seeded sample). Resumable; one JSON answer per review.
 
     .venv/bin/python step7_audience/10_rebuild/code_reviews_local.py [--model local:Qwen/Qwen3-32B] [--shardwise] [--batch 32] [--chunk 640]
 Writes data/output/rebuild/reviews_belief_labels.jsonl
@@ -25,7 +25,8 @@ def parse(t):
 
 R = pd.read_csv(ROOT / "data/output/apple_reviews.csv", dtype={"show_id": str, "review_id": str}).drop_duplicates(["show_id", "review_id"])
 R["title"] = R.title.fillna("").astype(str); R["text"] = R.text.fillna("").astype(str)
-R = R[R.text.str.split().str.len() >= 5]
+R = R[R.text.str.split().str.len() >= 15]                      # the reading-grade specification's reviews
+R = R.groupby("show_id", group_keys=False).apply(lambda g: g.sample(min(len(g), 120), random_state=0))   # at most 120 per show
 out = REB / "reviews_belief_labels.jsonl"; done = set()
 if out.exists(): done = {json.loads(l)["review_id"] for l in open(out)}
 items = [(r.review_id, SYSTEM, f"{TASK}\n\nREVIEW (rating {r.rating}/5)\nTitle: {r.title[:200]}\nText: {r.text[:1500]}", None) for r in R.itertuples() if r.review_id not in done]
