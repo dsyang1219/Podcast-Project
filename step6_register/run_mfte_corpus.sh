@@ -14,7 +14,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 SHARDS="${SHARDS:-4}"
 MAX_WORDS="${MAX_WORDS:-3000}"
-OUT=data/output/mfte_corpus
+OUT="${OUT:-data/output/mfte_corpus}"   # the December 2026 rebuild points this at data/output/rebuild/mfte_{host,full}
 mkdir -p "$OUT"
 # MFTE's Stanza pipeline runs on the GPU. On rma2 CPU and GPU share one 121 GB memory pool, so: never run this
 # while the transcription worker is up, keep SHARDS at 4 or fewer, and feed bounded pieces (stage_mfte_corpus.py)

@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1152pt" height="648pt" viewBox="0 0 1152 648" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-30T17:46:01.667378</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.0, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 648 
+L 1152 648 
+L 1152 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 92.16 518.4 
+L 783.36 518.4 
+L 783.36 142.56 
+L 92.16 142.56 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 123.578182 518.4 
+L 214.878881 518.4 
+L 214.878881 202.6944 
+L 123.578182 202.6944 
+z
+" clip-path="url(#p41f24abe30)" style="fill: #84b9f3"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 257.843916 518.4 
+L 349.144615 518.4 
+L 349.144615 317.952 
+L 257.843916 317.952 
+z
+" clip-path="url(#p41f24abe30)" style="fill: #6aabf1"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 392.10965 518.4 
+L 483.41035 518.4 
+L 483.41035 373.0752 
+L 392.10965 373.0752 
+z
+" clip-path="url(#p41f24abe30)" style="fill: #519ced"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 526.375385 518.4 
+L 617.676084 518.4 
+L 617.676084 363.0528 
+L 526.375385 363.0528 
+z
+" clip-path="url(#p41f24abe30)" style="fill: #338ced"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 660.641119 518.4 
+L 751.941818 518.4 
+L 751.941818 393.12 
+L 660.641119 393.12 
+z
+" clip-path="url(#p41f24abe30)" style="fill: #1b64be"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="me915a1f0eb" d="M 0 0 
+L 0 3.5 
+" style="stroke: #5b6472; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#me915a1f0eb" x="169.228531" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; fill: #15181d" transform="translate(147.458375 540.878945)">least</text>
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; fill: #15181d" transform="translate(133.869781 562.483867)">address</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#me915a1f0eb" x="303.494266" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#me915a1f0eb" x="437.76" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#me915a1f0eb" x="572.025734" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_5">
+      <g>
+       <use xlink:href="#me915a1f0eb" x="706.291469" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; fill: #15181d" transform="translate(683.801312 540.877539)">most</text>
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; fill: #15181d" transform="translate(670.932719 562.482461)">address</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2"/>
+   <g id="patch_8">
+    <path d="M 92.16 518.4 
+L 783.36 518.4 
+" style="fill: none; stroke: #c3c7ce; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_3">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="169.228531" y="192.878512" transform="rotate(-0 169.228531 192.878512)">63%</text>
+   </g>
+   <g id="text_4">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="303.494266" y="308.136112" transform="rotate(-0 303.494266 308.136112)">40%</text>
+   </g>
+   <g id="text_5">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="437.76" y="363.259312" transform="rotate(-0 437.76 363.259312)">29%</text>
+   </g>
+   <g id="text_6">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="572.025734" y="353.236913" transform="rotate(-0 572.025734 353.236913)">31%</text>
+   </g>
+   <g id="text_7">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="706.291469" y="383.304112" transform="rotate(-0 706.291469 383.304112)">25%</text>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_9">
+    <path d="M 852.48 518.4 
+L 1105.92 518.4 
+L 1105.92 142.56 
+L 852.48 142.56 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 864 518.4 
+L 957.257143 518.4 
+L 957.257143 327.9744 
+L 864 327.9744 
+z
+" clip-path="url(#pa34287fe02)" style="fill: #257de0"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 1001.142857 518.4 
+L 1094.4 518.4 
+L 1094.4 363.0528 
+L 1001.142857 363.0528 
+z
+" clip-path="url(#pa34287fe02)" style="fill: #ec4647"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_6">
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#me915a1f0eb" x="910.628571" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="font-size: 16px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="910.628571" y="537.55625" transform="rotate(-0 910.628571 537.55625)">Democrats</text>
+     </g>
+    </g>
+    <g id="xtick_7">
+     <g id="line2d_7">
+      <g>
+       <use xlink:href="#me915a1f0eb" x="1047.771429" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <text style="font-size: 16px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="1047.771429" y="537.5575" transform="rotate(-0 1047.771429 537.5575)">Republicans</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4"/>
+   <g id="patch_12">
+    <path d="M 852.48 518.4 
+L 1105.92 518.4 
+" style="fill: none; stroke: #c3c7ce; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_10">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="910.628571" y="318.158512" transform="rotate(-0 910.628571 318.158512)">38%</text>
+   </g>
+   <g id="text_11">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="1047.771429" y="353.236913" transform="rotate(-0 1047.771429 353.236913)">31%</text>
+   </g>
+  </g>
+  <g id="text_12">
+   <text style="font-weight: 700; font-size: 30px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #15181d" x="46.08" y="55.195312" transform="rotate(-0 46.08 55.195312)">More talking at listeners, fewer listeners with degrees</text>
+  </g>
+  <g id="text_13">
+   <text style="font-size: 19px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5b6472" x="46.08" y="101.917031" transform="rotate(-0 46.08 101.917031)">Share of surveyed listeners with a bachelor's degree, by fifths of how much their show talks at them.</text>
+  </g>
+  <g id="text_14">
+   <text style="font-size: 16px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(852.48 133.639063)">For comparison: the party gap</text>
+   <text style="font-size: 16px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(852.48 152.843437)">in the same surveys</text>
+  </g>
+  <g id="text_15">
+   <text style="font-size: 13px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5b6472" x="46.08" y="628.676953" transform="rotate(-0 46.08 628.676953)">Two survey years, 1,198 listeners matched to 63 shows. Fifths hold 53 to 421 listeners because listeners cluster on a few large shows.</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p41f24abe30">
+   <rect x="92.16" y="142.56" width="691.2" height="375.84"/>
+  </clipPath>
+  <clipPath id="pa34287fe02">
+   <rect x="852.48" y="142.56" width="253.44" height="375.84"/>
+  </clipPath>
+ </defs>
+</svg>

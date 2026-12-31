@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1152pt" height="648pt" viewBox="0 0 1152 648" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-30T17:46:01.912720</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.0, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 648 
+L 1152 648 
+L 1152 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 92.16 518.4 
+L 1105.92 518.4 
+L 1105.92 142.56 
+L 92.16 142.56 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 138.24 518.4 
+L 255.159403 518.4 
+L 255.159403 499.608 
+L 138.24 499.608 
+z
+" clip-path="url(#pe8dbe2cd34)" style="fill: #9aa1ab"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 482.120597 518.4 
+L 599.04 518.4 
+L 599.04 472.464 
+L 482.120597 472.464 
+z
+" clip-path="url(#pe8dbe2cd34)" style="fill: #9aa1ab"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 826.001194 518.4 
+L 942.920597 518.4 
+L 942.920597 422.352 
+L 826.001194 422.352 
+z
+" clip-path="url(#pe8dbe2cd34)" style="fill: #9aa1ab"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 255.159403 518.4 
+L 372.078806 518.4 
+L 372.078806 218.772 
+L 255.159403 218.772 
+z
+" clip-path="url(#pe8dbe2cd34)" style="fill: #1f4f7a"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 599.04 518.4 
+L 715.959403 518.4 
+L 715.959403 252.18 
+L 599.04 252.18 
+z
+" clip-path="url(#pe8dbe2cd34)" style="fill: #1f4f7a"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 942.920597 518.4 
+L 1059.84 518.4 
+L 1059.84 275.148 
+L 942.920597 275.148 
+z
+" clip-path="url(#pe8dbe2cd34)" style="fill: #1f4f7a"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="m77fadcb80c" d="M 0 0 
+L 0 3.5 
+" style="stroke: #5b6472; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m77fadcb80c" x="255.159403" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="255.159403" y="539.077188" transform="rotate(-0 255.159403 539.077188)">Everything said</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#m77fadcb80c" x="599.04" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="599.04" y="539.077188" transform="rotate(-0 599.04 539.077188)">Host only</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#m77fadcb80c" x="942.920597" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="942.920597" y="539.077188" transform="rotate(-0 942.920597 539.077188)">Aimed at listener</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2"/>
+   <g id="patch_9">
+    <path d="M 92.16 518.4 
+L 1105.92 518.4 
+" style="fill: none; stroke: #c3c7ce; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 17px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="196.699701" y="490.304016" transform="rotate(-0 196.699701 490.304016)">+0.02</text>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 17px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="540.580299" y="463.160016" transform="rotate(-0 540.580299 463.160016)">+0.04</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 17px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="884.460896" y="413.048016" transform="rotate(-0 884.460896 413.048016)">+0.09</text>
+   </g>
+   <g id="text_7">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="313.619104" y="208.747313" transform="rotate(-0 313.619104 208.747313)">+0.29</text>
+   </g>
+   <g id="text_8">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="657.499701" y="242.155313" transform="rotate(-0 657.499701 242.155313)">+0.26</text>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="1001.380299" y="265.123312" transform="rotate(-0 1001.380299 265.123312)">+0.23</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 13px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(134.725248 437.024445)">not distinguishable</text>
+    <text style="font-size: 13px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(165.591108 452.628)">from zero</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 13px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(478.605845 409.880445)">not distinguishable</text>
+    <text style="font-size: 13px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(509.471705 425.484)">from zero</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 13px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(822.486442 359.768445)">not distinguishable</text>
+    <text style="font-size: 13px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(853.352302 375.372)">from zero</text>
+   </g>
+   <g id="legend_1">
+    <g id="patch_10">
+     <path d="M 816.253281 170.777344 
+L 850.253281 170.777344 
+L 850.253281 158.877344 
+L 816.253281 158.877344 
+z
+" style="fill: #9aa1ab"/>
+    </g>
+    <g id="text_13">
+     <text style="font-size: 17px; font-family: 'DejaVu Sans'; text-anchor: start" x="863.853281" y="170.777344" transform="rotate(-0 863.853281 170.777344)">talking at the audience</text>
+    </g>
+    <g id="patch_11">
+     <path d="M 816.253281 196.278672 
+L 850.253281 196.278672 
+L 850.253281 184.378672 
+L 816.253281 184.378672 
+z
+" style="fill: #1f4f7a"/>
+    </g>
+    <g id="text_14">
+     <text style="font-size: 17px; font-family: 'DejaVu Sans'; text-anchor: start" x="863.853281" y="196.278672" transform="rotate(-0 863.853281 196.278672)">one-sidedness of the show</text>
+    </g>
+   </g>
+  </g>
+  <g id="text_15">
+   <text style="font-weight: 700; font-size: 30px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #15181d" x="46.08" y="55.195312" transform="rotate(-0 46.08 55.195312)">Attitudes follow one-sidedness, not talking at the audience</text>
+  </g>
+  <g id="text_16">
+   <text style="font-size: 19px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(46.08 103.818887)">How much a listener's election distrust rises with each feature of the show, when both are in the same model.</text>
+   <text style="font-size: 19px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(46.08 126.624082)">Taller bar = stronger link.</text>
+  </g>
+  <g id="text_17">
+   <text style="font-size: 13px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5b6472" x="46.08" y="628.676953" transform="rotate(-0 46.08 628.676953)">Election distrust composite, 1,160 to 1,194 listeners. Address alone has a small positive slope that disappears once one-sidedness enters.</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pe8dbe2cd34">
+   <rect x="92.16" y="142.56" width="1013.76" height="375.84"/>
+  </clipPath>
+ </defs>
+</svg>

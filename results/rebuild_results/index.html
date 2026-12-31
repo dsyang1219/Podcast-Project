@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Address in the full corpus</title>
+<meta name="claude:search" content="An illustrated results page for a political-podcast study. It reports a text measure of hosts talking at their audience, scored on 85,000 episodes, and what it predicts about listeners: a less-educated audience, stable over time, with attitudes belonging to one-sidedness instead. Eight charts: measure layers, show ranking by lean, event study, coefficient dot plots, quintile staircase, addressee breakdown, command classes. A research memo or findings summary.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one reading column of ~68ch, figures break out to 880px; charts on a lighter surface card */
+  --bg:#f3f4f6; --surface:#ffffff; --ink:#15181d; --ink-2:#5b6472; --grid:#e6e8ec; --axis:#c3c7ce; --rule:rgba(21,24,29,.10);
+  --accent:#1f4f7a;
+  --lean-r:#ec4647; --lean-l:#257de0;
+  --m-frozen:#6b7280; --m-host:#f47230; --m-listener:#00b894; --m-full:#257de0;
+  --ns:#9aa1ab;
+  --font-display:"Newsreader",Georgia,"Times New Roman",serif;
+  --font-body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1115; --surface:#191c22; --ink:#eceef1; --ink-2:#9aa3b0; --grid:#2a2f38; --axis:#454b56; --rule:rgba(255,255,255,.10);
+    --accent:#8db6dc; --lean-r:#eb6263; --lean-l:#338ced; --m-frozen:#9aa3b0; --m-host:#e76624; --m-listener:#00a888; --m-full:#338ced; --ns:#5d6572;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1115; --surface:#191c22; --ink:#eceef1; --ink-2:#9aa3b0; --grid:#2a2f38; --axis:#454b56; --rule:rgba(255,255,255,.10);
+  --accent:#8db6dc; --lean-r:#eb6263; --lean-l:#338ced; --m-frozen:#9aa3b0; --m-host:#e76624; --m-listener:#00a888; --m-full:#338ced; --ns:#5d6572;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.55;padding:0 16px 80px}
+.col{max-width:68ch;margin:0 auto}
+.wide{max-width:900px;margin:36px auto}
+header{padding:56px 0 24px}
+.eyebrow{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);font-weight:600}
+h1{font-family:var(--font-display);font-weight:500;font-size:clamp(34px,5vw,50px);line-height:1.08;margin:10px 0 14px;text-wrap:balance;letter-spacing:-.01em}
+h2{font-family:var(--font-display);font-weight:500;font-size:28px;line-height:1.2;margin:48px 0 10px;text-wrap:balance}
+h3{font-size:17px;font-weight:600;margin:24px 0 6px}
+p{margin:0 0 14px}
+.deck{font-size:20px;color:var(--ink-2);line-height:1.45;margin-bottom:6px}
+.meta{font-size:14px;color:var(--ink-2)}
+.verdict{border-left:3px solid var(--accent);padding:4px 0 4px 18px;margin:28px 0;font-family:var(--font-display);font-size:22px;line-height:1.35}
+.fig{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:20px 22px 14px}
+.fig .t{font-weight:600;font-size:17px;margin:0 0 2px}
+.fig .s{font-size:14px;color:var(--ink-2);margin:0 0 12px}
+.fig .n{font-size:13px;color:var(--ink-2);margin:10px 0 0;line-height:1.45}
+.fig svg{display:block;width:100%;height:auto;overflow:visible}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink-2);margin:4px 0 10px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.legend i.ring{background:transparent;border:2px solid var(--ns)}
+.legend i.sq{border-radius:2px}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums;margin:8px 0 10px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--grid);vertical-align:top}
+th{font-weight:600;color:var(--ink-2);font-size:13px;letter-spacing:.03em;text-transform:uppercase}
+td.num,th.num{text-align:right}
+.tablewrap{overflow-x:auto}
+.callout{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:16px 20px;margin:20px 0}
+.callout p:last-child{margin:0}
+ul,ol{padding-left:22px;margin:0 0 14px}
+li{margin:0 0 6px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:0 5px}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:7px 10px;border-radius:6px;max-width:260px;opacity:0;transition:opacity .12s;z-index:9}
+@media (prefers-reduced-motion:reduce){.tip{transition:none}}
+.hit:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg text{font-family:var(--font-body);fill:var(--ink-2);font-size:12px}
+svg .ink{fill:var(--ink)}
+svg .grid{stroke:var(--grid);stroke-width:1}
+svg .axis{stroke:var(--axis);stroke-width:1}
+svg .zero{stroke:var(--axis);stroke-width:1.5}
+svg .ident{stroke:var(--axis);stroke-width:1;stroke-dasharray:4 4}
+svg .lbl{font-size:12px;fill:var(--ink)}
+svg .val{font-size:12px;font-variant-numeric:tabular-nums}
+svg .tt{font-size:13px;font-weight:600;fill:var(--ink)}
+.chip{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--rule);color:var(--ink-2);vertical-align:middle;margin-left:6px}
+@media (max-width:480px){body{font-size:16px}.fig{padding:14px 12px 10px}}
+</style>
+<style>
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:26px 0 8px}
+.stat{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:14px 16px}
+.stat b{display:block;font-family:var(--font-display);font-weight:500;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+<header class="col">
+  <div class="eyebrow">Talking at the Audience · full-corpus results, 30 December 2026</div>
+  <h1>Listener-directed address across 85,000 episodes</h1>
+  <p class="deck">Some political podcast hosts talk <em>at</em> their listeners: "look", "listen", "you need to understand". Scored on the finished corpus, that style is a stable show trait, it runs to the right, and its audience is markedly less educated. It does not move attitudes; one-sidedness does.</p>
+  <div class="stats">
+    <div class="stat"><b>85,000</b><span>episodes scored, 2018 to 2026</span></div>
+    <div class="stat"><b>785 M</b><span>words tagged with MFTE</span></div>
+    <div class="stat"><b>194</b><span>shows on the reference scale; 229 scored</span></div>
+    <div class="stat"><b>−0.27 SD</b><span>listener education per SD of address</span></div>
+  </div>
+  <p class="meta">Every number on this page comes from the rebuild outputs under <code>data/output/rebuild/</code> and <code>step7_audience/inputs/rebuild/</code>; the full tables are in <code>results/rebuild_full_corpus.md</code>.</p>
+</header>
+
+<main>
+<section class="col">
+  <h2>1. The measure</h2>
+  <p>Address is counted, not judged. The Multi-Feature Tagger of English (MFTE) tags every imperative verb and every second-person pronoun in a transcript; a show's score is its rate of each per 10,000 words, averaged over episodes, standardised against the 194-show reference scale and combined. Three versions are reported, each a subset of the one before.</p>
+</section>
+
+<section class="wide">
+  <div class="fig">
+    <p class="t">Figure 1. What each version of the measure scores</p>
+    <p class="s">Bar length is words scored, in millions.</p>
+    <div id="nest"></div>
+    <p class="n">Host-only text comes from the diarization layer: the fixed host's own segments (speaker purity ≥ 0.8) on episodes where that host is present. Rotating-presenter feeds and guest-hosted episodes drop out, and a show needs 10 such episodes and 25,000 words to be scored. Listener-directed address multiplies the host-only rate by the share of the host's second-person and imperative passages that a local Qwen3-32B judge labels as aimed at the listener (Figure 7).</p>
+  </div>
+</section>
+
+<section class="col">
+  <h2>2. Where the shows sit</h2>
+  <p>The measure separates sides. Right-leaning shows average 0.55 SD above left-leaning ones (Cohen's d = 0.69, Welch p &lt; .0001), the score correlates +0.41 with the host's DIME ideology where a host has one, and it classifies side with an AUC of 0.69. It is not a proxy for ideology, though: the most audience-directed show in the corpus is on the left.</p>
+</section>
+
+<section class="wide">
+  <div class="fig">
+    <p class="t">Figure 2. Address score of the 194 reference shows, by lean</p>
+    <p class="s">All speech, full corpus, in SD of the reference scale. Vertical tick is the group mean. Hover a dot for the show.</p>
+    <div class="legend"><span><i style="background:var(--lean-r)"></i>Right-leaning, 69 shows</span><span><i style="background:var(--lean-l)"></i>Left-leaning, 125 shows</span></div>
+    <div id="strip"></div>
+    <p class="n">Shows at the top: Hood Politics with Prop, The Graham Allen Show, UNGOVERNED, Louder with Crowder, Bannon's War Room. At the bottom: Letters from an American, Hope for America, Antiwar News, The President's Inbox, 10 Minute Drill. The host-only ranking agrees with this one at r = .76; its top is the same group with Bannon's War Room first, because Bannon addresses the audience far more than his guests do.</p>
+  </div>
+</section>
+
+<section class="col">
+  <h2>3. A trait of the show, not of the week</h2>
+  <p>The score is a property of the show. A single episode carries about half the show's signal (ICC(1) = 0.49), so a show mean over its median 336 episodes is reliable at 0.997. Show fixed effects explain 49% of episode variance; adding 35 calendar quarters adds 0.09%. Within a show, address rises when the episode is more conversational (+0.34 SD per 10 points of conversational share), which is a format effect, not a news effect.</p>
+</section>
+
+<section class="wide">
+  <div class="fig">
+    <p class="t">Figure 3. Does the news move address? Shift around eight political events</p>
+    <p class="s">Post minus pre within ±70 days, show fixed effects, SE clustered by show. Grey band is the 95% range of 300 placebo dates.</p>
+    <div id="events"></div>
+    <p class="n">Only the 2024 election leaves the placebo range, a dip of 0.08 SD of episode address (cluster p &lt; .01, placebo rank .04). Hosts addressed their audiences slightly less in the weeks after the result, not more. Source: <code>data/output/rebuild/checks_1d.md</code>.</p>
+  </div>
+</section>
+
+<section class="col">
+  <h2>4. The audience: education</h2>
+  <p>The audience data are two years of a national survey with listeners matched to shows (1,198 listeners of 63 reference shows). The outcome is education in survey standard deviations. Each dot below is the slope per SD of the show's address, controlling party, political attention, age, the show's side and the survey year. "Net" adds the show's one-sidedness, the competing explanation.</p>
+</section>
+
+<section class="wide">
+  <div class="fig">
+    <p class="t">Figure 4. Listener education per SD of address</p>
+    <p class="s">Cluster-robust (CR2) p-values. Filled dot: p &lt; .05. Hollow dot: not significant.</p>
+    <div class="legend"><span><i style="background:var(--accent)"></i>p &lt; .05</span><span><i class="ring"></i>not significant</span></div>
+    <div class="panels" id="edu"></div>
+    <p class="n">Host monologue alone (no other voice within 30 s) gives −0.19 alone and −0.14 net on 53 shows; it loses the interview-format shows and most of the exposure's range, so the audience models lose power rather than direction. Source: <code>data/output/rebuild/audience_rows.csv</code>.</p>
+  </div>
+</section>
+
+<section class="col">
+  <p>The association is not carried by one end of the distribution, one year, or one show.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Check (education, net of one-sidedness)</th><th class="num">All speech</th><th class="num">Host only</th><th class="num">Listener-directed</th></tr></thead>
+    <tbody>
+      <tr><td>Pooled</td><td class="num">−0.22</td><td class="num">−0.21</td><td class="num">−0.33</td></tr>
+      <tr><td>Year 1 only</td><td class="num">−0.10 <span class="meta">n.s.</span></td><td class="num">−0.08 <span class="meta">n.s.</span></td><td class="num">−0.21</td></tr>
+      <tr><td>Year 2 only</td><td class="num">−0.33</td><td class="num">−0.34</td><td class="num">−0.42</td></tr>
+      <tr><td>Leave one show out: range, and shows where p &lt; .05</td><td class="num">−0.24 to −0.18, 63 / 63</td><td class="num">−0.24 to −0.17, 59 / 60</td><td class="num">−0.36 to −0.28, 60 / 60</td></tr>
+      <tr><td>Richardson newsletter readers folded into Letters</td><td class="num">−0.11 <span class="meta">n.s.</span></td><td class="num">−0.12 <span class="meta">n.s.</span></td><td class="num">−0.22</td></tr>
+      <tr><td>Excluding the lowest-exposure fifth of listeners</td><td class="num">−0.13 <span class="meta">n.s.</span></td><td class="num">−0.13 <span class="meta">n.s.</span></td><td class="num">−0.34</td></tr>
+      <tr><td>Low vs high exposure tercile, share with a BA</td><td class="num">58% vs 30%</td><td class="num">61% vs 30%</td><td class="num">62% vs 28%</td></tr>
+    </tbody>
+  </table></div>
+  <p class="meta">For scale: Democrats and Republicans in the same surveys differ by 38% vs 31% BA+, a gap of 0.14 SD. The tercile gap in address is three to four times the party gap.</p>
+</section>
+
+<section class="wide">
+  <div class="fig">
+    <p class="t">Figure 5. Mean education by quintile of address exposure</p>
+    <p class="s">Listener level. Education on the survey's 1 to 8 scale; 5 is some college, 6 is a bachelor's degree.</p>
+    <div class="legend" id="quint-legend"></div>
+    <div id="quint"></div>
+    <p class="n">Quintile sizes are uneven because listeners cluster on a few large shows (45 to 435 listeners per quintile).</p>
+  </div>
+</section>
+
+<section class="col">
+  <h2>5. The audience: attitudes</h2>
+  <p>Address does not make listeners more distrustful or cynical. On the election-distrust composite, address alone has a small positive slope; once one-sidedness enters the model, address goes to zero and one-sidedness carries the whole effect. Cynicism (four items) is null under every version of the measure.</p>
+</section>
+
+<section class="wide">
+  <div class="fig">
+    <p class="t">Figure 6. Election distrust composite per SD</p>
+    <p class="s">Same model as Figure 4 plus an education control. Filled: p &lt; .05.</p>
+    <div class="panels" id="elec"></div>
+    <p class="n">The division of labour is clean: address predicts who listens, one-sidedness predicts what they believe about elections.</p>
+  </div>
+</section>
+
+<section class="col">
+  <h2>6. Who the host is talking to</h2>
+  <p>Word counts cannot say who "you" is. A local Qwen3-32B model read 3,160 host passages containing second-person or imperative language, ten monologue and ten dialogue stretches from each of 159 shows, and named the addressee.</p>
+</section>
+
+<section class="wide">
+  <div class="fig">
+    <p class="t">Figure 7. Addressee of the host's second-person and imperative language</p>
+    <p class="s">2,727 passages where MFTE tags confirm the language is present.</p>
+    <div id="addr"></div>
+    <p class="n">In monologue stretches the listener share is 83%; in dialogue it is 71%. About one passage in ten is a direct instruction to the listener. Across shows the listener share averages 0.77 (SD 0.16, reliability 0.59) and correlates only +0.12 with the host-only address rate, so multiplying the two adds information: the listener-directed measure is the strongest predictor of audience education in Figure 4. The judge's addressee label is sensitive to item order, so presence of the language is taken from the tags rather than from the model; a 172-passage hand-labelling kit is ready to validate the labels.</p>
+  </div>
+</section>
+
+<section class="col">
+  <h2>7. Which commands carry it</h2>
+  <p>Not every imperative does the same work. Sorting the host's imperatives into Biber's verb classes and re-running the education model on each shows that the association sits in commands to act and to keep going, not in commands to think or to say.</p>
+</section>
+
+<section class="wide">
+  <div class="fig">
+    <p class="t">Figure 8. Listener education per SD of each imperative class, host text</p>
+    <p class="s">Net of one-sidedness; 1,165 listeners, 59 shows. Filled: p &lt; .05.</p>
+    <div id="classes"></div>
+    <p class="n">Activity verbs (go, get, take, look), aspectual verbs (keep, start, stop) and <em>do</em>-support forms carry the association; "you know" runs the other way. Monologue text gives the same ranking with communication verbs (tell, say) joining in at −0.24.</p>
+  </div>
+</section>
+
+<section class="col">
+  <h2>8. Outside the survey</h2>
+  <ul>
+    <li><strong>Pew ATP Wave 165</strong> (share of each source's regular audience with a BA, ten sources): Spearman −0.82 with the all-speech score, −0.87 without the Politico proxy; −18 points BA+ per SD net of one-sidedness.</li>
+    <li><strong>Pew ATP Wave 118</strong> (education of each main podcast's listeners, 206 respondents, 10 shows): −0.38 scale points per SD of all-speech address (p .03). On host-only address, 9 shows: −0.25 (p .01), unchanged net of one-sidedness.</li>
+    <li><strong>Apple reviews</strong> (reading grade of 11,870 listener reviews, 116 shows): −0.56 grades per SD of all-speech address, −0.24 on host-only (p .006), controlling one-sidedness, side, solo host and episodes per week.</li>
+  </ul>
+
+  <h2>9. What to carry forward</h2>
+  <div class="callout">
+    <p><strong>The claim:</strong> listener-directed address is a stable, countable feature of a political podcast; it predicts a less-educated audience in survey data, in Pew's panels and in the reading level of listeners' own reviews; and it predicts no attitude once the show's one-sidedness is accounted for.</p>
+    <p><strong>The open items:</strong> the addressee labels are model-generated and not yet hand-checked (kit at <code>data/output/rebuild/addressee/handlabel_kit_200.csv</code>); the listener-directed measure has no external benchmark yet because only five Pew W118 shows carry it; and host-only text excludes the 25 rotating-presenter feeds, which can only be scored on all speech.</p>
+  </div>
+</section>
+</main>
+
+<script id="shows" type="application/json">[{"s":"Bannon's War Room","l":"R","z":1.75,"h":4.121,"li":3.426},{"s":"Hood Politics with Prop","l":"L","z":3.053,"h":2.806,"li":2.887},{"s":"The Michael Berry Show","l":"R","z":1.728,"h":2.731,"li":2.674},{"s":"The Graham Allen Show","l":"R","z":2.634,"h":2.472,"li":2.923},{"s":"UNGOVERNED","l":"R","z":2.463,"h":2.453,"li":2.642},{"s":"John Solomon Reports","l":"R","z":0.475,"h":2.136,"li":1.398},{"s":"Louder with Crowder","l":"R","z":2.209,"h":1.901,"li":1.877},{"s":"The Reason Interview With Nick Gillespie","l":"R","z":0.135,"h":1.811,"li":-0.045},{"s":"Stay Free with Russell Brand","l":"R","z":1.516,"h":1.78,"li":1.374},{"s":"The Chris Cuomo Project","l":"L","z":1.744,"h":1.632,"li":1.803},{"s":"The Hugh Hewitt Show: Highly Concentrated","l":"R","z":0.043,"h":1.317,"li":1.342},{"s":"The Ben Ferguson Podcast","l":"R","z":1.391,"h":1.248,"li":1.448},{"s":"Going Rogue with Lara Logan","l":"R","z":0.454,"h":1.191,"li":1.37},{"s":"X22 Report","l":"R","z":1.225,"h":1.137,"li":1.49},{"s":"The Peter McCormack Show","l":"R","z":0.334,"h":1.099,"li":0.869},{"s":"The Tom Woods Show","l":"R","z":0.192,"h":1.046,"li":0.614},{"s":"Wendy Bell Radio Podcast","l":"R","z":0.826,"h":0.937,"li":1.362},{"s":"Owen Report","l":"R","z":1.147,"h":0.915,"li":1.466},{"s":"The Joy Reid Show","l":"L","z":0.751,"h":0.859,"li":0.706},{"s":"Politics War Room with James Carville & Al Hunt","l":"L","z":0.66,"h":0.859,"li":0.401},{"s":"Bad Hasbara - The World's Most Moral Podcast","l":"L","z":0.928,"h":0.851,"li":0.773},{"s":"Fast Politics with Molly Jong-Fast","l":"L","z":0.552,"h":0.809,"li":0.326},{"s":"The Benny Show","l":"R","z":0.944,"h":0.772,"li":0.728},{"s":"Fox Across America w/ Jimmy Failla","l":"R","z":1.311,"h":0.766,"li":1.152},{"s":"The MeidasTouch Podcast","l":"L","z":1.269,"h":0.698,"li":0.618},{"s":"Firing Line with Margaret Hoover","l":"L","z":-0.529,"h":0.663,"li":-1.12},{"s":"Mea Culpa","l":"L","z":0.794,"h":0.65,"li":-0.182},{"s":"The Kyle Seraphin Show","l":"R","z":0.695,"h":0.553,"li":1.001},{"s":"Mark Kaye Saves The Republic","l":"R","z":0.939,"h":0.53,"li":1.052},{"s":"The Foreign Affairs Interview","l":"L","z":-1.242,"h":0.513,"li":-1.023},{"s":"ChinaTalk","l":"L","z":-0.481,"h":0.507,"li":0.128},{"s":"Defending Democracy with Marc Elias","l":"L","z":0.059,"h":0.445,"li":-0.286},{"s":"Verdict with Ted Cruz","l":"R","z":1.235,"h":0.419,"li":0.472},{"s":"THE WEEKEND SHOW","l":"L","z":-0.416,"h":0.395,"li":0.688},{"s":"Timcast News","l":"R","z":0.625,"h":0.375,"li":0.616},{"s":"The TPM Show with Josh and Kate","l":"L","z":0.26,"h":0.368,"li":0.434},{"s":"Brian Kilmeade Show","l":"R","z":0.807,"h":0.367,"li":0.725},{"s":"Ruthless Podcast","l":"R","z":0.793,"h":0.356,"li":0.312},{"s":"Talkin\u2018 Politics & Religion Without Killin\u2018 Each Other","l":"L","z":0.13,"h":0.345,"li":0.158},{"s":"Liberty Lockdown","l":"R","z":0.427,"h":0.341,"li":0.659},{"s":"The 47 Morning Update with Ben Ferguson","l":"R","z":1.158,"h":0.323,"li":0.573},{"s":"Opening Arguments","l":"L","z":0.505,"h":0.275,"li":0.045},{"s":"Candace","l":"R","z":0.389,"h":0.273,"li":0.929},{"s":"Talking Feds","l":"L","z":-0.524,"h":0.254,"li":0.086},{"s":"Scott Horton Show - Just the Interviews","l":"L","z":-0.284,"h":0.25,"li":0.792},{"s":"Week In Review","l":"L","z":-0.289,"h":0.197,"li":0.546},{"s":"The PoliticsGirl Podcast","l":"L","z":0.03,"h":0.193,"li":0.563},{"s":"The Buck Sexton Show","l":"R","z":0.517,"h":0.176,"li":0.424},{"s":"Hacks On Tap","l":"L","z":0.364,"h":0.131,"li":0.233},{"s":"Next Up with Mark Halperin","l":"R","z":0.335,"h":0.099,"li":0.222},{"s":"Sidebar with Katie Phang","l":"L","z":0.102,"h":0.076,"li":0.526},{"s":"The Jim Acosta Show","l":"L","z":0.189,"h":0.064,"li":0.015},{"s":"American Thought Leaders","l":"R","z":-0.641,"h":0.061,"li":-0.153},{"s":"The Young Turks","l":"L","z":0.266,"h":0.052,"li":0.864},{"s":"Making the Argument with Nick Freitas","l":"R","z":0.167,"h":0.052,"li":0.434},{"s":"Useful Idiots with Katie Halper and Aaron Mat\u00e9","l":"L","z":-0.109,"h":0.051,"li":0.334},{"s":"The Dishcast with Andrew Sullivan","l":"R","z":-0.221,"h":0.03,"li":-0.199},{"s":"Dad Saves America","l":"R","z":0.135,"h":-0.055,"li":-0.095},{"s":"The Bulwark Podcast","l":"L","z":0.153,"h":-0.06,"li":-0.574},{"s":"Destiny","l":"L","z":0.766,"h":-0.076,"li":0.174},{"s":"Volts","l":"L","z":-0.333,"h":-0.082,"li":-0.137},{"s":"Majority 54","l":"L","z":0.18,"h":-0.118,"li":0.315},{"s":"The Harry Sisson Show","l":"L","z":0.314,"h":-0.127,"li":0.507},{"s":"Impolitic with John Heilemann","l":"L","z":0.083,"h":-0.131,"li":-0.247},{"s":"Perino on Politics","l":"R","z":0.159,"h":-0.205,"li":-0.757},{"s":"Face the Nation with Margaret Brennan","l":"L","z":-0.437,"h":-0.21,"li":-1.425},{"s":"The Bob Cesca Show | Politics Podcast, News & Commentary","l":"L","z":0.176,"h":-0.213,"li":0.317},{"s":"RealClearPolitics Podcast","l":"R","z":-0.022,"h":-0.228,"li":-0.245},{"s":"The Moment with Jorge Ramos and Paola Ramos","l":"L","z":1.24,"h":-0.245,"li":-1.081},{"s":"The Smerconish Podcast","l":"L","z":1.159,"h":-0.264,"li":-0.048},{"s":"The Political Orphanage","l":"R","z":-0.029,"h":-0.272,"li":-0.045},{"s":"The Brian Lehrer Show","l":"L","z":-0.471,"h":-0.277,"li":-0.49},{"s":"The Daily Punch","l":"L","z":0.436,"h":-0.296,"li":0.096},{"s":"Breaking Points with Krystal and Saagar","l":"L","z":0.285,"h":-0.298,"li":-0.292},{"s":"Conversations with Bill Kristol","l":"L","z":-0.778,"h":-0.302,"li":-0.741},{"s":"The David Pakman Show","l":"L","z":0.066,"h":-0.336,"li":0.398},{"s":"The Skepticrat","l":"L","z":0.369,"h":-0.351,"li":0.187},{"s":"Batya!","l":"R","z":-0.218,"h":-0.358,"li":0.005},{"s":"No Lie with Brian Tyler Cohen","l":"L","z":-0.475,"h":-0.364,"li":-0.067},{"s":"The Victor Davis Hanson Show","l":"R","z":-0.217,"h":-0.368,"li":-0.224},{"s":"I Don't Speak German","l":"L","z":-0.26,"h":-0.388,"li":-0.209},{"s":"Straight White American Jesus","l":"L","z":0.076,"h":-0.394,"li":-0.476},{"s":"The Remnant with Jonah Goldberg","l":"R","z":-0.25,"h":-0.406,"li":0.029},{"s":"What the Hell Is Going On","l":"R","z":-0.13,"h":-0.406,"li":-0.343},{"s":"Stay Tuned with Preet","l":"L","z":0.005,"h":-0.416,"li":-0.37},{"s":"Maiden Mother Matriarch with Louise Perry","l":"R","z":-0.15,"h":-0.423,"li":0.038},{"s":"War on the Rocks","l":"L","z":-1.052,"h":-0.443,"li":-0.507},{"s":"The Al Franken Podcast","l":"L","z":0.208,"h":-0.462,"li":0.126},{"s":"What's The Plan? with Leah Greenberg and Ezra Levin","l":"L","z":-0.351,"h":-0.467,"li":-0.251},{"s":"Brad vs Everyone","l":"R","z":1.0,"h":-0.486,"li":0.185},{"s":"The Illegal News with Sarah Longwell","l":"L","z":0.104,"h":-0.499,"li":0.006},{"s":"The Arena","l":"R","z":0.009,"h":-0.505,"li":-0.038},{"s":"The Drill Down with Peter Schweizer","l":"R","z":-0.316,"h":-0.536,"li":-0.362},{"s":"Advisory Opinions","l":"R","z":-0.172,"h":-0.571,"li":-0.692},{"s":"The President's Daily Brief","l":"R","z":-0.185,"h":-0.58,"li":-0.538},{"s":"The Next Level","l":"L","z":-0.067,"h":-0.594,"li":0.083},{"s":"Rev Left Radio","l":"L","z":-0.722,"h":-0.596,"li":0.155},{"s":"The Keith Edwards Show","l":"L","z":0.142,"h":-0.605,"li":0.162},{"s":"The Rest Is Politics: US","l":"L","z":0.246,"h":-0.612,"li":-0.169},{"s":"Pod Save America","l":"L","z":-0.176,"h":-0.649,"li":-0.069},{"s":"The Wright Report","l":"R","z":-0.204,"h":-0.651,"li":0.332},{"s":"Uncommon Knowledge","l":"R","z":-0.516,"h":-0.663,"li":-1.014},{"s":"Raging Moderates with Scott Galloway and Jessica Tarlov","l":"L","z":0.116,"h":-0.675,"li":-0.423},{"s":"The Reason Roundtable","l":"R","z":-0.565,"h":-0.675,"li":-0.344},{"s":"The Damage Report with John Iadarola","l":"L","z":-0.313,"h":-0.686,"li":0.077},{"s":"Pod Save the World","l":"L","z":-0.38,"h":-0.689,"li":-0.802},{"s":"The Beat with Ari Melber","l":"L","z":0.502,"h":-0.695,"li":-0.565},{"s":"The Coffee Klatch with Robert Reich","l":"L","z":-0.095,"h":-0.703,"li":-0.69},{"s":"American Prestige","l":"L","z":-0.476,"h":-0.708,"li":-0.465},{"s":"What Really Matters with Walter Russell Mead","l":"R","z":-0.244,"h":-0.712,"li":-0.133},{"s":"Cleanup on Aisle 45 with AG & Harry Dunn","l":"L","z":-0.18,"h":-0.719,"li":-0.529},{"s":"#SistersInLaw","l":"L","z":-0.228,"h":-0.777,"li":-0.208},{"s":"This Week with George Stephanopoulos","l":"R","z":0.03,"h":-0.811,"li":-1.406},{"s":"The Focus Group Podcast","l":"L","z":-0.399,"h":-0.812,"li":-0.286},{"s":"Political Gabfest","l":"L","z":-0.245,"h":-0.819,"li":-0.32},{"s":"Pod Force One","l":"R","z":0.058,"h":-0.82,"li":-0.939},{"s":"The Tony Kinnett Cast","l":"R","z":-0.305,"h":-0.825,"li":-0.181},{"s":"Amarica's Constitution","l":"L","z":-0.753,"h":-0.857,"li":-0.661},{"s":"MOATS with George Galloway","l":"L","z":-0.716,"h":-0.864,"li":-0.557},{"s":"Bad Faith","l":"L","z":-0.583,"h":-0.865,"li":-0.017},{"s":"The Dig","l":"L","z":-1.398,"h":-0.873,"li":-0.464},{"s":"The Briefing with Jen Psaki","l":"L","z":0.055,"h":-0.876,"li":-0.338},{"s":"The President\u2019s Inbox","l":"L","z":-1.483,"h":-0.905,"li":-1.111},{"s":"Mission Implausible","l":"L","z":0.439,"h":-0.905,"li":-0.579},{"s":"Head in the Office","l":"L","z":-0.528,"h":-0.916,"li":-0.122},{"s":"GZERO World with Ian Bremmer","l":"L","z":-0.648,"h":-0.92,"li":-0.298},{"s":"Politix","l":"L","z":-0.75,"h":-0.969,"li":-0.441},{"s":"Life, Liberty & Levin Podcast","l":"R","z":-0.53,"h":-0.992,"li":-0.767},{"s":"UnJustified","l":"L","z":-0.59,"h":-1.015,"li":-0.7},{"s":"It's A Numbers Game with Ryan Girdusky","l":"R","z":0.471,"h":-1.022,"li":-0.383},{"s":"The Mona Charen Show","l":"L","z":-0.688,"h":-1.038,"li":-0.668},{"s":"The New Yorker Radio Hour","l":"L","z":0.211,"h":-1.043,"li":-0.664},{"s":"The Warning with Steve Schmidt","l":"L","z":1.03,"h":-1.074,"li":-0.803},{"s":"Politics Chat","l":"L","z":-1.035,"h":-1.085,"li":-0.316},{"s":"Unf*cking The Republic","l":"L","z":-0.42,"h":-1.091,"li":-0.229},{"s":"Glenn Diesen - Greater Eurasia Podcast","l":"L","z":-1.172,"h":-1.117,"li":-1.335},{"s":"Main Justice","l":"L","z":-0.278,"h":-1.131,"li":-0.834},{"s":"Newt's World","l":"R","z":0.538,"h":-1.145,"li":-0.577},{"s":"Best of the Left - Leftist Perspectives on Progressive Politics, News, Culture, Economics and Democracy","l":"L","z":-0.998,"h":-1.166,"li":-0.442},{"s":"Know Your Enemy","l":"L","z":-1.049,"h":-1.172,"li":-1.001},{"s":"Politically Georgia","l":"L","z":-0.195,"h":-1.293,"li":-0.837},{"s":"THE DAILY BLAST with Greg Sargent","l":"L","z":-0.554,"h":-1.32,"li":-1.399},{"s":"No Gods No Mayors","l":"L","z":-0.388,"h":-1.323,"li":-0.605},{"s":"All In with Chris Hayes","l":"L","z":-0.213,"h":-1.42,"li":-1.184},{"s":"The Source with Kaitlan Collins","l":"L","z":-0.363,"h":-1.425,"li":-1.293},{"s":"Paul Krugman Podcast","l":"L","z":-0.848,"h":-1.463,"li":-0.707},{"s":"Countdown with Keith Olbermann","l":"L","z":-0.129,"h":-1.464,"li":-0.699},{"s":"Deadline: White House","l":"L","z":-0.272,"h":-1.509,"li":-1.49},{"s":"Hawk Podcasts","l":"L","z":-1.088,"h":-1.539,"li":-0.574},{"s":"The Josh Hammer Show","l":"R","z":-0.8,"h":-1.556,"li":-1.0},{"s":"System Update with Glenn Greenwald","l":"R","z":-1.105,"h":-1.587,"li":-0.852},{"s":"10 Minute Drill","l":"R","z":-1.416,"h":-1.67,"li":-0.66},{"s":"Tangle","l":"L","z":-0.905,"h":-1.789,"li":-1.121},{"s":"On the Media","l":"L","z":-1.093,"h":-1.87,"li":-1.154},{"s":"The Pete Qui\u00f1ones Show","l":"R","z":-0.434,"h":-2.051,"li":-1.133},{"s":"Letters from an American","l":"L","z":-2.956,"h":-3.038,"li":-1.868},{"s":"The NPR Politics Podcast","l":"L","z":-0.147,"h":null,"li":null},{"s":"The Nation Podcasts","l":"L","z":-0.817,"h":null,"li":null},{"s":"Slate News","l":"L","z":0.041,"h":null,"li":null},{"s":"The Conversation with Dasha Burns","l":"L","z":-0.486,"h":null,"li":null},{"s":"Russian Roulette","l":"L","z":-1.324,"h":null,"li":null},{"s":"The Playbook Podcast","l":"L","z":-1.319,"h":null,"li":null},{"s":"The Intercept Briefing","l":"L","z":-0.86,"h":null,"li":null},{"s":"Radio Atlantic","l":"L","z":-0.191,"h":null,"li":null},{"s":"The Fox News Rundown","l":"R","z":0.112,"h":null,"li":null},{"s":"The 11th Hour with Ali Velshi","l":"L","z":-0.26,"h":null,"li":null},{"s":"Runaway Country with Alex Wagner","l":"L","z":-0.06,"h":null,"li":null},{"s":"TRUE ANON TRUTH FEED","l":"L","z":-0.496,"h":null,"li":null},{"s":"POLITICO Energy","l":"L","z":-1.31,"h":null,"li":null},{"s":"Timothy Gordon Rules for Retrogrades Podcast","l":"R","z":0.382,"h":null,"li":null},{"s":"The Lincoln Project","l":"L","z":0.536,"h":null,"li":null},{"s":"American Conservative University","l":"R","z":-0.324,"h":null,"li":null},{"s":"Human Events Daily with Jack Posobiec","l":"R","z":0.514,"h":null,"li":null},{"s":"The Inside Story Podcast","l":"L","z":-1.08,"h":null,"li":null},{"s":"The Breitbart News Daily Podcast","l":"R","z":-0.15,"h":null,"li":null},{"s":"The Great America Show","l":"R","z":-0.147,"h":null,"li":null},{"s":"Seattle Nice","l":"L","z":0.104,"h":null,"li":null},{"s":"Week In Review","l":"R","z":-0.634,"h":null,"li":null},{"s":"Antiwar News With Dave DeCamp","l":"L","z":-2.077,"h":null,"li":null},{"s":"The Necessary Conversation","l":"L","z":1.842,"h":null,"li":null},{"s":"Trump's Terms","l":"L","z":-0.21,"h":null,"li":null},{"s":"The Breakdown","l":"L","z":0.173,"h":null,"li":null},{"s":"The Mary Trump Podcast","l":"L","z":-0.013,"h":null,"li":null},{"s":"Hope For America with Heather Delaney Reese","l":"L","z":-2.27,"h":null,"li":null},{"s":"Breaking News from Pod Save America","l":"L","z":-0.033,"h":null,"li":null},{"s":"The Kyle Kulinski Show","l":"L","z":0.633,"h":null,"li":null},{"s":"The Political Scene | The New Yorker","l":"L","z":-0.155,"h":null,"li":null},{"s":"Renegade Talk Radio","l":"R","z":1.4,"h":null,"li":null},{"s":"Lectures in History","l":"L","z":-0.895,"h":null,"li":null},{"s":"KQED's Forum","l":"L","z":0.094,"h":null,"li":null},{"s":"NBC Nightly News with Tom Llamas","l":"L","z":0.044,"h":null,"li":null},{"s":"Jacobin Radio","l":"L","z":-1.266,"h":null,"li":null},{"s":"Rational Security","l":"L","z":-0.789,"h":null,"li":null},{"s":"Federalist Radio Hour","l":"R","z":-0.181,"h":null,"li":null}]</script>
+<script>
+(function(){
+const NS="http://www.w3.org/2000/svg";
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function el(n,a,p){const e=document.createElementNS(NS,n);for(const k in a||{})e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+function txt(p,x,y,s,a){const t=el("text",Object.assign({x,y},a||{}),p);t.textContent=s;return t;}
+const tip=document.getElementById("tip");
+function hover(node,html){
+  node.classList.add("hit");node.setAttribute("tabindex","0");
+  const show=e=>{tip.innerHTML=html;tip.style.opacity=1;move(e)};
+  const move=e=>{const x=(e.clientX||0)+14,y=(e.clientY||0)+14;tip.style.left=Math.min(x,window.innerWidth-280)+"px";tip.style.top=y+"px"};
+  const hide=()=>tip.style.opacity=0;
+  node.addEventListener("pointerenter",show);node.addEventListener("pointermove",move);node.addEventListener("pointerleave",hide);
+  node.addEventListener("focus",()=>{const r=node.getBoundingClientRect();tip.innerHTML=html;tip.style.opacity=1;tip.style.left=(r.right+8)+"px";tip.style.top=r.top+"px"});node.addEventListener("blur",hide);
+}
+const fmt=(v,d=2)=>(v<0?"−":"")+Math.abs(v).toFixed(d);
+
+/* Figure 1 */
+(function(){
+  const rows=[
+    {k:"All speech",w:785.1,eps:"85,000 episodes · 194 reference shows",c:"var(--m-full)",note:"host, guests, ads, clips"},
+    {k:"Host only",w:252.1,eps:"58,062 episodes · 156 reference shows",c:"var(--m-host)",note:"the fixed host's own segments"},
+    {k:"Listener-directed",w:252.1*0.769,eps:"156 reference shows · 77% of host passages",c:"var(--m-listener)",note:"host rate × judge's listener share"}
+  ];
+  const W=860,rowH=58,L=200,R=60,H=rows.length*rowH+16;
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Three versions of the measure as bars sized by words scored"},document.getElementById("nest"));
+  const x=v=>L+(W-L-R)*v/800;
+  rows.forEach((r,i)=>{
+    const y=8+i*rowH;
+    txt(svg,L-12,y+20,r.k,{"text-anchor":"end",class:"lbl",style:"font-weight:600"});
+    txt(svg,L-12,y+37,r.note,{"text-anchor":"end"});
+    const bar=el("rect",{x:x(0),y:y+6,width:Math.max(4,x(r.w)-x(0)),height:26,rx:3,fill:r.c},svg);
+    if(i==2){bar.setAttribute("stroke",r.c);bar.setAttribute("stroke-dasharray","5 3");bar.setAttribute("fill-opacity","0.35");}
+    txt(svg,x(r.w)+8,y+24,`${Math.round(r.w)} M words`,{class:"val ink"});
+    txt(svg,x(0)+2,y+50,r.eps,{});
+    hover(bar,`<b>${r.k}</b><br>${r.eps}<br>${Math.round(r.w)} M words`);
+  });
+})();
+
+/* Figure 2: strip plot by lean */
+(function(){
+  const rows=JSON.parse(document.getElementById("shows").textContent);
+  const W=860,H=250,L=130,R=24,T=16,B=44,dom=[-3.2,3.3];
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Strip plot of 194 show scores by lean"},document.getElementById("strip"));
+  const x=v=>L+(W-L-R)*(v-dom[0])/(dom[1]-dom[0]);
+  for(let v=-3;v<=3;v++){el("line",{x1:x(v),x2:x(v),y1:T,y2:H-B,class:v===0?"zero":"grid"},svg);txt(svg,x(v),H-B+18,fmt(v,0),{"text-anchor":"middle",class:"val"});}
+  txt(svg,(L+W-R)/2,H-4,"address, all speech (SD of the reference scale)",{"text-anchor":"middle"});
+  const lanes={R:{y:T+55,c:"var(--lean-r)",k:"Right-leaning",m:0.34},L:{y:T+150,c:"var(--lean-l)",k:"Left-leaning",m:-0.21}};
+  // deterministic jitter: stack dots in bins to avoid overplotting
+  const bins={};
+  rows.slice().sort((a,b)=>a.z-b.z).forEach(r=>{
+    const ln=lanes[r.l],key=r.l+Math.round(r.z*8);bins[key]=(bins[key]||0)+1;const k=bins[key]-1;
+    const dy=(k%2?1:-1)*Math.ceil(k/2)*9;
+    const c=el("circle",{cx:x(r.z),cy:ln.y+dy,r:4.5,fill:ln.c,"fill-opacity":.85,stroke:"var(--surface)","stroke-width":1.2},svg);
+    hover(c,`<b>${r.s}</b><br>${ln.k} · ${fmt(r.z)} SD`);
+  });
+  for(const k in lanes){const ln=lanes[k];txt(svg,L-12,ln.y+4,ln.k,{"text-anchor":"end",class:"lbl"});txt(svg,L-12,ln.y+20,`mean ${fmt(ln.m)}`,{"text-anchor":"end"});el("line",{x1:x(ln.m),x2:x(ln.m),y1:ln.y-30,y2:ln.y+30,stroke:ln.c,"stroke-width":2.5},svg);}
+  const lab={"Hood Politics with Prop":[0,-34],"The Graham Allen Show":[0,-34],"Letters from an American":[0,-34],"Bannon's War Room":[0,34],"Louder with Crowder":[0,-48]};
+  rows.forEach(r=>{if(lab[r.s]){const ln=lanes[r.l];txt(svg,x(r.z),ln.y+lab[r.s][1],r.s,{"text-anchor":"middle",class:"lbl"});}});
+})();
+
+/* Figure 3: event study */
+(function(){
+  const ev=[["2020 election",0.024],["6 January",-0.004],["Dobbs",-0.012],["2022 midterm",-0.002],["Assassination attempt",0.031],["Biden withdrawal",0.040],["2024 election",-0.083],["2025 inauguration",0.025]];
+  const band=[-0.062,0.110];
+  const W=860,H=300,L=160,R=40,T=16,B=40,dom=[-0.15,0.15];
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Event study shifts with placebo band"},document.getElementById("events"));
+  const x=v=>L+(W-L-R)*(v-dom[0])/(dom[1]-dom[0]);
+  el("rect",{x:x(band[0]),y:T,width:x(band[1])-x(band[0]),height:H-T-B,fill:"var(--grid)",opacity:.7},svg);
+  for(let v=-0.15;v<=0.151;v+=0.05){const vv=Math.round(v*100)/100;el("line",{x1:x(vv),x2:x(vv),y1:T,y2:H-B,class:vv===0?"zero":"grid"},svg);txt(svg,x(vv),H-B+18,fmt(vv,2),{"text-anchor":"middle",class:"val"});}
+  txt(svg,(L+W-R)/2,H-4,"shift in episode address (SD), post minus pre",{"text-anchor":"middle"});
+  txt(svg,x(band[1])+6,T+12,"placebo 95% range",{});
+  const rowH=(H-T-B)/ev.length;
+  ev.forEach((e,i)=>{
+    const y=T+rowH*(i+0.5),out=e[1]<band[0]||e[1]>band[1];
+    txt(svg,L-12,y+4,e[0],{"text-anchor":"end",class:"lbl"});
+    el("line",{x1:x(0),x2:x(e[1]),y1:y,y2:y,stroke:out?css("--accent"):"var(--axis)","stroke-width":2},svg);
+    const c=el("circle",{cx:x(e[1]),cy:y,r:6,fill:out?css("--accent"):"var(--surface)",stroke:out?css("--accent"):"var(--ns)","stroke-width":2},svg);
+    txt(svg,x(e[1])+(e[1]<0?-12:12),y+4,fmt(e[1],3),{"text-anchor":e[1]<0?"end":"start",class:"val ink"});
+    hover(c,`<b>${e[0]}</b><br>shift ${fmt(e[1],3)} SD${out?" · outside placebo range":""}`);
+  });
+})();
+
+/* dot panels */
+const MEAS=[["x_full","All speech"],["x_host","Host only"],["x_listener","Listener-directed"]];
+function dotPanel(parent,title,data,dom,tickStep,meas){
+  meas=meas||MEAS;
+  const wrap=document.createElement("div");parent.appendChild(wrap);
+  const W=300,rowH=34,L=120,R=44,T=30,H=T+meas.length*rowH+30;
+  const h=document.createElement("div");h.className="t";h.style.fontSize="14px";h.textContent=title;wrap.appendChild(h);
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":title},wrap);
+  const x=v=>L+(W-L-R)*(v-dom[0])/(dom[1]-dom[0]);
+  for(let v=Math.ceil(dom[0]/tickStep)*tickStep;v<=dom[1]+1e-9;v+=tickStep){const vv=Math.round(v*100)/100;el("line",{x1:x(vv),x2:x(vv),y1:T-6,y2:H-26,class:vv===0?"zero":"grid"},svg);txt(svg,x(vv),H-10,fmt(vv,1),{"text-anchor":"middle",class:"val"});}
+  meas.forEach((m,i)=>{
+    const y=T+i*rowH+rowH/2,d=data[m[0]];
+    txt(svg,L-10,y+4,m[1],{"text-anchor":"end",class:"lbl"});
+    if(!d)return;
+    const sig=d.p<0.05;
+    const c=el("circle",{cx:x(d.b),cy:y,r:6,fill:sig?css("--accent"):"var(--surface)",stroke:sig?css("--accent"):"var(--ns)","stroke-width":2},svg);
+    txt(svg,x(d.b)+11,y+4,fmt(d.b),{"text-anchor":"start",class:"val ink"});
+    hover(c,`<b>${m[1]}</b><br>${title}<br>b = ${fmt(d.b,3)}, CR2 p = ${d.p.toFixed(3)}`);
+  });
+}
+const EDU={alone:{x_full:{b:-0.2744,p:.0030},x_host:{b:-0.2655,p:.0021},x_listener:{b:-0.3709,p:.0003}},
+           net:{x_full:{b:-0.2151,p:.0053},x_host:{b:-0.2064,p:.0050},x_listener:{b:-0.3257,p:.0004}}};
+const eduBox=document.getElementById("edu");
+dotPanel(eduBox,"Address alone",EDU.alone,[-0.45,0.05],0.1);
+dotPanel(eduBox,"Address, net of one-sidedness",EDU.net,[-0.45,0.05],0.1);
+const ELEC={alone:{x_full:{b:0.1268,p:.0963},x_host:{b:0.1430,p:.0547},x_listener:{b:0.1989,p:.0148}},
+            net:{x_full:{b:0.0180,p:.7949},x_host:{b:0.0445,p:.4784},x_listener:{b:0.0918,p:.2329}},
+            os:{x_full:{b:0.2867,p:.0023},x_host:{b:0.2553,p:.0053},x_listener:{b:0.2329,p:.0160}}};
+const elecBox=document.getElementById("elec");
+dotPanel(elecBox,"Address alone",ELEC.alone,[-0.05,0.35],0.1);
+dotPanel(elecBox,"Address, net of one-sidedness",ELEC.net,[-0.05,0.35],0.1);
+dotPanel(elecBox,"One-sidedness, net of address",ELEC.os,[-0.05,0.35],0.1);
+
+/* Figure 5: quintiles */
+(function(){
+  const S=[
+    {k:"All speech",c:"var(--m-full)",v:[5.65,4.68,4.29,4.36,3.83]},
+    {k:"Host only",c:"var(--m-host)",v:[5.64,5.02,4.14,4.51,3.77]},
+    {k:"Listener-directed",c:"var(--m-listener)",v:[5.59,5.00,4.50,3.89,3.93]}
+  ];
+  const leg=document.getElementById("quint-legend");
+  S.forEach(s=>{const sp=document.createElement("span");sp.innerHTML=`<i style="background:${s.c}"></i>${s.k}`;leg.appendChild(sp)});
+  const W=860,H=300,L=56,R=150,T=16,B=40;
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Mean education by exposure quintile for three measures"},document.getElementById("quint"));
+  const x=i=>L+(W-L-R)*i/4, y=v=>T+(H-T-B)*(6-v)/(6-3.5);
+  for(let v=3.5;v<=6;v+=0.5){el("line",{x1:L,x2:W-R,y1:y(v),y2:y(v),class:"grid"},svg);txt(svg,L-8,y(v)+4,v.toFixed(1),{"text-anchor":"end",class:"val"});}
+  ["1 (low)","2","3","4","5 (high)"].forEach((l,i)=>txt(svg,x(i),H-12,l,{"text-anchor":"middle"}));
+  txt(svg,W-R+12,y(5.4)-26,"mean education",{});txt(svg,W-R+12,y(5.4)-12,"(1 to 8)",{});
+  S.forEach(s=>{
+    el("path",{d:s.v.map((v,i)=>`${i?"L":"M"}${x(i)},${y(v)}`).join(" "),fill:"none",stroke:s.c,"stroke-width":2,"stroke-linejoin":"round"},svg);
+    s.v.forEach((v,i)=>{const c=el("circle",{cx:x(i),cy:y(v),r:4.5,fill:s.c,stroke:"var(--surface)","stroke-width":2},svg);hover(c,`<b>${s.k}</b><br>quintile ${i+1}: mean education ${v.toFixed(2)}`);});
+  });
+  const ends=S.map(s=>({k:s.k,v:s.v[4],y:y(s.v[4])})).sort((a,b)=>a.y-b.y);
+  for(let i=1;i<ends.length;i++) if(ends[i].y-ends[i-1].y<15) ends[i].y=ends[i-1].y+15;
+  ends.forEach(e=>txt(svg,x(4)+10,e.y+4,`${e.k} ${e.v.toFixed(2)}`,{class:"lbl"}));
+})();
+
+/* Figure 7: addressee */
+(function(){
+  const parts=[["Listener",0.780,"var(--m-listener)"],["Guest or co-host",0.157,"var(--m-host)"],["Nobody",0.045,"var(--m-frozen)"],["Quoted or hypothetical",0.010,"var(--m-frozen)"],["Advertiser read",0.008,"var(--m-frozen)"]];
+  const W=860,H=120,L=16,R=16,T=20,bh=44;
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Stacked bar of addressee shares"},document.getElementById("addr"));
+  let acc=0;const sx=v=>L+(W-L-R)*v;
+  parts.forEach((p,i)=>{
+    const x0=sx(acc),x1=sx(acc+p[1]);
+    const r=el("rect",{x:x0+(i?1:0),y:T,width:Math.max(1,x1-x0-(i?1:0)),height:bh,rx:i==0?4:0,fill:p[2],opacity:i>=2?0.45:1},svg);
+    hover(r,`<b>${p[0]}</b><br>${(p[1]*100).toFixed(1)}% of 2,727 passages`);
+    if(p[1]>0.1){txt(svg,x0+10,T+28,`${p[0]} ${(p[1]*100).toFixed(0)}%`,{fill:"#ffffff",style:"font-weight:600;font-size:14px"});}
+    acc+=p[1];
+  });
+  txt(svg,sx(0.937),T+bh+22,"Nobody 4.5% · quoted 1.0% · ad read 0.8%",{"text-anchor":"end"});
+  el("line",{x1:sx(0.95),x2:sx(0.95),y1:T+bh,y2:T+bh+10,class:"axis"},svg);
+})();
+
+/* Figure 8: command classes */
+(function(){
+  const cl=[["Activity (go, get, take, look)",-0.289,.00],["Aspectual (keep, start, stop)",-0.253,.00],["Do-support (don't, do)",-0.202,.04],["Unclassified imperatives",-0.167,.03],["\"Let's\"",-0.125,.00],["Causative (let, make, help)",-0.125,.00],["Mental (think, remember)",-0.119,.35],["Communication (tell, say)",-0.070,.35],["Occurrence (happen, become)",-0.069,.25],["Existence (be, stay)",-0.013,.70],["\"You know\"",0.189,.05]];
+  const W=860,H=380,L=240,R=60,T=10,B=40,dom=[-0.35,0.25];
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Dot plot of education slope per imperative class"},document.getElementById("classes"));
+  const x=v=>L+(W-L-R)*(v-dom[0])/(dom[1]-dom[0]);
+  for(let v=-0.3;v<=0.21;v+=0.1){const vv=Math.round(v*10)/10;el("line",{x1:x(vv),x2:x(vv),y1:T,y2:H-B,class:vv===0?"zero":"grid"},svg);txt(svg,x(vv),H-B+18,fmt(vv,1),{"text-anchor":"middle",class:"val"});}
+  txt(svg,(L+W-R)/2,H-4,"listener education (SD) per SD of the class rate, net of one-sidedness",{"text-anchor":"middle"});
+  const rowH=(H-T-B)/cl.length;
+  cl.forEach((c,i)=>{
+    const y=T+rowH*(i+0.5),sig=c[2]<0.05;
+    txt(svg,L-12,y+4,c[0],{"text-anchor":"end",class:"lbl"});
+    el("line",{x1:x(0),x2:x(c[1]),y1:y,y2:y,stroke:sig?css("--accent"):"var(--axis)","stroke-width":2},svg);
+    const d=el("circle",{cx:x(c[1]),cy:y,r:6,fill:sig?css("--accent"):"var(--surface)",stroke:sig?css("--accent"):"var(--ns)","stroke-width":2},svg);
+    txt(svg,x(c[1])+(c[1]<0?-12:12),y+4,fmt(c[1]),{"text-anchor":c[1]<0?"end":"start",class:"val ink"});
+    hover(d,`<b>${c[0]}</b><br>b = ${fmt(c[1],3)}, CR2 p ${c[2]<0.005?"< .005":"= "+c[2].toFixed(2)}`);
+  });
+})();
+})();
+</script>
+</body>
+</html>

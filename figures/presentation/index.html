@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Address slides, figure set</title>
+<meta name="claude:search" content="A preview page of seven presentation figures for a talk about political podcasts: how often hosts talk directly at their listeners, which shows do it, and what it predicts about their audiences. Each figure sits beside a speaker note. A slide figure gallery or talk handout.">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f4f6;--surface:#fff;--ink:#15181d;--ink-2:#5b6472;--rule:rgba(21,24,29,.1);--accent:#1f4f7a;--font:"Source Sans 3","Segoe UI",system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--surface:#191c22;--ink:#eceef1;--ink-2:#9aa3b0;--rule:rgba(255,255,255,.1);--accent:#8db6dc;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1115;--surface:#191c22;--ink:#eceef1;--ink-2:#9aa3b0;--rule:rgba(255,255,255,.1);--accent:#8db6dc;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.5;padding:0 16px 60px}
+.wrap{max-width:1100px;margin:0 auto}header{padding:48px 0 12px}h1{font-size:34px;line-height:1.1;margin:0 0 10px;font-weight:600}
+.lede{color:var(--ink-2);font-size:18px;max-width:70ch}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin:26px 0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr)}
+.card img{width:100%;height:auto;display:block;background:#fff}
+.body{padding:20px 22px}.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);font-weight:600}
+h2{font-size:21px;line-height:1.25;margin:6px 0 10px;font-weight:600}p{margin:0;font-size:15px;color:var(--ink-2)}p strong{color:var(--ink)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px}
+@media (max-width:760px){.card{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<header><div class="eyebrow">Talking at the Audience · presentation figures · 30 December 2026</div>
+<h1>Seven slide figures, with speaker notes</h1>
+<p class="lede">Each figure states its takeaway as its title and uses percentages and plain labels; the regression detail lives in the speaker note. The PNG and SVG files are in <code>figures/presentation/</code> and are 16:9, ready to drop onto a slide.</p></header>
+
+<section class="card" id="fig1_lean">
+  <img src="fig1_lean.png" alt="Right-leaning shows talk at their audience more">
+  <div class="body">
+    <div class="eyebrow">Slide 1 · fig1_lean.png / .svg</div>
+    <h2>Right-leaning shows talk at their audience more</h2>
+    <p><strong>Speaker note.</strong> The gap between the two groups is about two thirds of a standard deviation (Cohen&#x27;s d 0.69). The style leans right but is not a proxy for ideology: the single most audience-directed show is on the left.</p>
+  </div>
+</section>
+<section class="card" id="fig7_events">
+  <img src="fig7_events.png" alt="The news barely moves it: address is a trait of the show">
+  <div class="body">
+    <div class="eyebrow">Slide 2 · fig7_events.png / .svg</div>
+    <h2>The news barely moves it: address is a trait of the show</h2>
+    <p><strong>Speaker note.</strong> Show fixed effects, ±70 days, SE clustered by show; placebo band from 300 random dates. Only the 2024 election leaves the band, a dip of 0.08 SD. A single episode carries about half the show&#x27;s signal (ICC 0.49); calendar quarters explain 0.09% of episode variance.</p>
+  </div>
+</section>
+<section class="card" id="fig2_education">
+  <img src="fig2_education.png" alt="More talking at listeners, fewer listeners with degrees">
+  <div class="body">
+    <div class="eyebrow">Slide 3 · fig2_education.png / .svg</div>
+    <h2>More talking at listeners, fewer listeners with degrees</h2>
+    <p><strong>Speaker note.</strong> From 63% with a degree among listeners of the least audience-directed shows to 25% among the most. The whole-survey party gap is 7 points; this is 38. The slope is −0.27 SD of education per SD of address, and −0.22 once the show&#x27;s one-sidedness is controlled (p &lt; .01, 1,198 listeners of 63 shows).</p>
+  </div>
+</section>
+<section class="card" id="fig3_three_ways">
+  <img src="fig3_three_ways.png" alt="It holds whichever way you count">
+  <div class="body">
+    <div class="eyebrow">Slide 4 · fig3_three_ways.png / .svg</div>
+    <h2>It holds whichever way you count</h2>
+    <p><strong>Speaker note.</strong> Everything said: 58% vs 30%. Host only: 61% vs 30%. Host speech aimed at the listener: 62% vs 28%. If the result were an artefact of ad reads, clips or guests it would shrink as those are removed. It grows. The three measures are nested, so this is robustness rather than three independent findings.</p>
+  </div>
+</section>
+<section class="card" id="fig4_attitudes">
+  <img src="fig4_attitudes.png" alt="Attitudes follow one-sidedness, not talking at the audience">
+  <div class="body">
+    <div class="eyebrow">Slide 5 · fig4_attitudes.png / .svg</div>
+    <h2>Attitudes follow one-sidedness, not talking at the audience</h2>
+    <p><strong>Speaker note.</strong> Election-distrust composite in survey SD per SD of each feature, with party, attention, age, side, year and education controlled. One-sidedness: +0.23 to +0.29, p &lt; .02 on every measure. Address: +0.02 to +0.09, never significant. Cynicism is null for both. Address predicts who listens; one-sidedness predicts what they believe.</p>
+  </div>
+</section>
+<section class="card" id="fig5_addressee">
+  <img src="fig5_addressee.png" alt="When the host says “you”, it is you">
+  <div class="body">
+    <div class="eyebrow">Slide 6 · fig5_addressee.png / .svg</div>
+    <h2>When the host says “you”, it is you</h2>
+    <p><strong>Speaker note.</strong> 78% listener, 16% guest or co-host, 4.5% nobody in particular, 1% quoted or hypothetical, under 1% ad reads. In monologue stretches the listener share is 83%, in dialogue 71%. Judge: local Qwen3-32B, two item orders; presence of the language is taken from the MFTE tags because the judge&#x27;s addressee answer is order-sensitive. A 172-passage hand check is pending.</p>
+  </div>
+</section>
+<section class="card" id="fig6_commands">
+  <img src="fig6_commands.png" alt="Commands to act carry the gap, not commands to think">
+  <div class="body">
+    <div class="eyebrow">Slide 7 · fig6_commands.png / .svg</div>
+    <h2>Commands to act carry the gap, not commands to think</h2>
+    <p><strong>Speaker note.</strong> Biber&#x27;s verb classes of the imperatives in host-only text, education net of one-sidedness, 1,165 listeners / 59 shows. Activity (−0.29), aspectual (−0.25) and do-support (−0.20) carry it; mental and communication verbs do not; &#x27;you know&#x27; runs the other way (+0.19).</p>
+  </div>
+</section>
+</div></body></html>

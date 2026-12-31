@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1152pt" height="648pt" viewBox="0 0 1152 648" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-30T17:46:01.790475</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.0, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 648 
+L 1152 648 
+L 1152 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 92.16 518.4 
+L 1105.92 518.4 
+L 1105.92 142.56 
+L 92.16 142.56 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 138.24 518.4 
+L 255.159403 518.4 
+L 255.159403 227.7504 
+L 138.24 227.7504 
+z
+" clip-path="url(#p498e1f080d)" style="fill: #257de0; opacity: 0.35"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 482.120597 518.4 
+L 599.04 518.4 
+L 599.04 212.7168 
+L 482.120597 212.7168 
+z
+" clip-path="url(#p498e1f080d)" style="fill: #f47230; opacity: 0.35"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 826.001194 518.4 
+L 942.920597 518.4 
+L 942.920597 207.7056 
+L 826.001194 207.7056 
+z
+" clip-path="url(#p498e1f080d)" style="fill: #00b894; opacity: 0.35"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 255.159403 518.4 
+L 372.078806 518.4 
+L 372.078806 368.064 
+L 255.159403 368.064 
+z
+" clip-path="url(#p498e1f080d)" style="fill: #257de0"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 599.04 518.4 
+L 715.959403 518.4 
+L 715.959403 368.064 
+L 599.04 368.064 
+z
+" clip-path="url(#p498e1f080d)" style="fill: #f47230"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 942.920597 518.4 
+L 1059.84 518.4 
+L 1059.84 378.0864 
+L 942.920597 378.0864 
+z
+" clip-path="url(#p498e1f080d)" style="fill: #00b894"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="ma214daed8d" d="M 0 0 
+L 0 3.5 
+" style="stroke: #5b6472; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#ma214daed8d" x="255.159403" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; fill: #15181d" transform="translate(185.153465 565.378945)">Everything said</text>
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; fill: #15181d" transform="translate(200.198934 586.983867)">on the show</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#ma214daed8d" x="599.04" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; fill: #15181d" transform="translate(531.344531 565.378945)">Only the host's</text>
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; fill: #15181d" transform="translate(550.797188 586.983867)">own words</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#ma214daed8d" x="942.920597" y="518.4" style="fill: #5b6472; stroke: #5b6472; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; fill: #15181d" transform="translate(845.553253 565.378945)">Only the host's words</text>
+      <text style="font-size: 18px; font-family: 'DejaVu Sans'; fill: #15181d" transform="translate(848.796066 586.983867)">aimed at the listener</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2"/>
+   <g id="patch_9">
+    <path d="M 92.16 518.4 
+L 1105.92 518.4 
+" style="fill: none; stroke: #c3c7ce; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_4">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="196.699701" y="217.934512" transform="rotate(-0 196.699701 217.934512)">58%</text>
+   </g>
+   <g id="text_5">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="540.580299" y="202.900913" transform="rotate(-0 540.580299 202.900913)">61%</text>
+   </g>
+   <g id="text_6">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="884.460896" y="197.889712" transform="rotate(-0 884.460896 197.889712)">62%</text>
+   </g>
+   <g id="text_7">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="313.619104" y="358.248112" transform="rotate(-0 313.619104 358.248112)">30%</text>
+   </g>
+   <g id="text_8">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="657.499701" y="358.248112" transform="rotate(-0 657.499701 358.248112)">30%</text>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 700; font-size: 20px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #15181d" x="1001.380299" y="368.270512" transform="rotate(-0 1001.380299 368.270512)">28%</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 15px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b6472" x="196.699701" y="548.4672" transform="rotate(-0 196.699701 548.4672)">least</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 15px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b6472" x="313.619104" y="548.4672" transform="rotate(-0 313.619104 548.4672)">most</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 15px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b6472" x="540.580299" y="548.4672" transform="rotate(-0 540.580299 548.4672)">least</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 15px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b6472" x="657.499701" y="548.4672" transform="rotate(-0 657.499701 548.4672)">most</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 15px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b6472" x="884.460896" y="548.4672" transform="rotate(-0 884.460896 548.4672)">least</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 15px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b6472" x="1001.380299" y="548.4672" transform="rotate(-0 1001.380299 548.4672)">most</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 16px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b6472" x="599.04" y="167.616" transform="rotate(-0 599.04 167.616)">Narrowing the measure to the host, and then to what the host says to you, makes the gap wider, not narrower.</text>
+   </g>
+  </g>
+  <g id="text_17">
+   <text style="font-weight: 700; font-size: 30px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #15181d" x="46.08" y="55.195312" transform="rotate(-0 46.08 55.195312)">It holds whichever way you count</text>
+  </g>
+  <g id="text_18">
+   <text style="font-size: 19px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(46.08 103.818887)">Share of listeners with a degree among the third of listeners whose shows talk at them least, versus the third</text>
+   <text style="font-size: 19px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(46.08 126.624082)">whose shows talk at them most.</text>
+  </g>
+  <g id="text_19">
+   <text style="font-size: 13px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5b6472" x="46.08" y="628.676953" transform="rotate(-0 46.08 628.676953)">Low vs high tercile of exposure, listener level. Host-only measure on 156 shows with a diarized fixed host; listener-directed share from a local Qwen3-32B judge.</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p498e1f080d">
+   <rect x="92.16" y="142.56" width="1013.76" height="375.84"/>
+  </clipPath>
+ </defs>
+</svg>

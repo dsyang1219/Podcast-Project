@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1152pt" height="504pt" viewBox="0 0 1152 504" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-30T17:46:02.005371</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.0, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 504 
+L 1152 504 
+L 1152 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 46.08 345.927273 
+L 872.7552 345.927273 
+L 872.7552 208.472727 
+L 46.08 208.472727 
+z
+" clip-path="url(#pf669f89051)" style="fill: #00b894"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 872.7552 345.927273 
+L 1039.15008 345.927273 
+L 1039.15008 208.472727 
+L 872.7552 208.472727 
+z
+" clip-path="url(#pf669f89051)" style="fill: #f47230"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 1039.15008 345.927273 
+L 1105.92 345.927273 
+L 1105.92 208.472727 
+L 1039.15008 208.472727 
+z
+" clip-path="url(#pf669f89051)" style="fill: #9aa1ab"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 22px; font-family: 'DejaVu Sans'; fill: #ffffff" transform="translate(387.515413 269.713555)">the listener</text>
+    <text style="font-weight: 700; font-size: 22px; font-family: 'DejaVu Sans'; fill: #ffffff" transform="translate(433.088069 296.117852)">78%</text>
+   </g>
+   <g id="text_2">
+    <text style="font-weight: 700; font-size: 22px; font-family: 'DejaVu Sans'; fill: #ffffff" transform="translate(843.254203 269.713555)">a guest or co-host</text>
+    <text style="font-weight: 700; font-size: 22px; font-family: 'DejaVu Sans'; fill: #ffffff" transform="translate(929.623109 296.117852)">16%</text>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 15px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #5b6472" x="1105.92" y="395.124929" transform="rotate(-0 1105.92 395.124929)">nobody / quoted / an ad 6%</text>
+   </g>
+  </g>
+  <g id="text_4">
+   <text style="font-weight: 700; font-size: 30px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #15181d" x="46.08" y="47.995313" transform="rotate(-0 46.08 47.995313)">When the host says “you”, it is you</text>
+  </g>
+  <g id="text_5">
+   <text style="font-size: 19px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(46.08 84.378887)">Who the host is addressing in 2,727 passages that contain a second-person pronoun or a command, as read by a</text>
+   <text style="font-size: 19px; font-family: 'DejaVu Sans'; fill: #5b6472" transform="translate(46.08 107.184082)">language model.</text>
+  </g>
+  <g id="text_6">
+   <text style="font-size: 13px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5b6472" x="46.08" y="488.276953" transform="rotate(-0 46.08 488.276953)">Ten monologue and ten dialogue passages per show, 159 shows. Label of record is the addressee-first item order.</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pf669f89051">
+   <rect x="46.08" y="201.6" width="1059.84" height="151.2"/>
+  </clipPath>
+ </defs>
+</svg>
